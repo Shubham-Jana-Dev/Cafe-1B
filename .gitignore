@@ -3,3 +3,9 @@
 
 # Ada Library Information
 *.ali
+
+# Node & Vite
+node_modules
+dist
+dist-ssr
+*.local
