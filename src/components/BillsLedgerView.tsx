@@ -59,6 +59,8 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
       return (
         bill.invoiceNumber.toLowerCase().includes(q) ||
         bill.officeNameSnapshot.toLowerCase().includes(q) ||
+        (bill.groupNameSnapshot || '').toLowerCase().includes(q) ||
+        (bill.companyNameSnapshot || '').toLowerCase().includes(q) ||
         bill.notes.toLowerCase().includes(q)
       );
     });
@@ -273,7 +275,8 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
                         {bill.officeNameSnapshot}
                       </div>
                       <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                        Prefix: <span className="mono">{bill.officePrefix}</span>
+                        {bill.groupNameSnapshot ? `${bill.groupNameSnapshot} • ` : ''}
+                        <span className="mono">{bill.officePrefix}</span>
                       </div>
                     </td>
                     <td>

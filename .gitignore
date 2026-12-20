@@ -9,3 +9,10 @@ node_modules
 dist
 dist-ssr
 *.local
+
+# Python & Env
+__pycache__/
+*.pyc
+.venv/
+backend/.env
+

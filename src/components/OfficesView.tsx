@@ -3,19 +3,20 @@ import {
   Building2,
   Edit3,
   FilePlus2,
-  Mail,
-  Phone,
+  Layers,
   Plus,
   Search,
   Trash2,
 } from 'lucide-react';
-import { Bill, CorporateOffice } from '../types/pos';
+import { Bill, CorporateOffice, OfficeGroup } from '../types/pos';
 import { calculateBillTotals, formatCurrency } from '../utils/invoice';
 
 interface OfficesViewProps {
+  groups: OfficeGroup[];
   offices: CorporateOffice[];
   bills: Bill[];
   currencySymbol: string;
+  onAddGroup: () => void;
   onAddOffice: () => void;
   onEditOffice: (office: CorporateOffice) => void;
   onDeleteOffice: (office: CorporateOffice) => Promise<void>;
@@ -23,28 +24,82 @@ interface OfficesViewProps {
 }
 
 export const OfficesView: React.FC<OfficesViewProps> = ({
+  groups,
   offices,
   bills,
   currencySymbol,
+  onAddGroup,
   onAddOffice,
   onEditOffice,
   onDeleteOffice,
   onNewBillForOffice,
 }) => {
   const [search, setSearch] = useState('');
+  const [groupFilter, setGroupFilter] = useState<string>('all');
 
   const filtered = offices.filter((o) => {
+    if (groupFilter !== 'all' && (o.groupId || 'standalone') !== groupFilter) {
+      return false;
+    }
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
       o.name.toLowerCase().includes(q) ||
-      o.prefix.toLowerCase().includes(q) ||
-      o.contactPerson.toLowerCase().includes(q)
+      (o.groupName || '').toLowerCase().includes(q) ||
+      (o.companyName || '').toLowerCase().includes(q) ||
+      o.address.toLowerCase().includes(q) ||
+      o.prefix.toLowerCase().includes(q)
     );
   });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* Group Filter Cards */}
+      <div
+        style={{
+          display: 'flex',
+          gap: 10,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+        }}
+      >
+        <button
+          type="button"
+          className={`btn btn-sm ${
+            groupFilter === 'all' ? 'btn-primary' : 'btn-secondary'
+          }`}
+          onClick={() => setGroupFilter('all')}
+        >
+          All Branches ({offices.length})
+        </button>
+
+        {groups.map((grp) => {
+          const count = offices.filter((o) => o.groupId === grp.id).length;
+          return (
+            <button
+              key={grp.id}
+              type="button"
+              className={`btn btn-sm ${
+                groupFilter === grp.id ? 'btn-primary' : 'btn-secondary'
+              }`}
+              onClick={() => setGroupFilter(grp.id)}
+            >
+              <Layers size={13} />
+              {grp.name} ({count}) • {formatCurrency(grp.defaultFoodPrice, currencySymbol)}
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          style={{ marginLeft: 'auto', color: 'var(--accent)' }}
+          onClick={onAddGroup}
+        >
+          <Plus size={14} /> Add Group
+        </button>
+      </div>
+
       <div className="card">
         <div className="card-header" style={{ flexWrap: 'wrap', gap: 12 }}>
           <div
@@ -52,7 +107,7 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
               position: 'relative',
               minWidth: 240,
               flex: 1,
-              maxWidth: 360,
+              maxWidth: 380,
             }}
           >
             <Search
@@ -68,7 +123,7 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
             <input
               className="input"
               style={{ paddingLeft: 34 }}
-              placeholder="Search office name, 3-letter code, contact..."
+              placeholder="Search branch (e.g. Bansdroni, Behala), group, address..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -80,7 +135,7 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
             onClick={onAddOffice}
           >
             <Plus size={16} />
-            Add Corporate Office
+            Add Branch / Office
           </button>
         </div>
 
@@ -88,11 +143,10 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
           <table className="data-table">
             <thead>
               <tr>
-                <th>Office & Prefix</th>
-                <th>Contact & Delivery Address</th>
-                <th className="text-right">Typical Bulk</th>
+                <th>Branch &amp; Group</th>
+                <th>Company &amp; Address</th>
+                <th className="text-right">Food Price</th>
                 <th className="text-right">Bills</th>
-                <th className="text-right">Total Billed</th>
                 <th className="text-right">Pending Dues</th>
                 <th className="text-right">Actions</th>
               </tr>
@@ -101,14 +155,14 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
               {filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={6}
                     style={{
                       textAlign: 'center',
                       padding: 36,
                       color: 'var(--text-muted)',
                     }}
                   >
-                    No corporate offices found. Click "Add Corporate Office" to add one.
+                    No branches found. Click &ldquo;Add Branch / Office&rdquo; to add one.
                   </td>
                 </tr>
               ) : (
@@ -116,14 +170,9 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
                   const officeBills = bills.filter(
                     (b) => b.officeId === office.id
                   );
-                  const stats = officeBills.reduce(
-                    (acc, b) => {
-                      const t = calculateBillTotals(b);
-                      acc.billed += t.finalTotal;
-                      acc.due += t.balanceDue;
-                      return acc;
-                    },
-                    { billed: 0, due: 0 }
+                  const due = officeBills.reduce(
+                    (sum, b) => sum + calculateBillTotals(b).balanceDue,
+                    0
                   );
 
                   return (
@@ -138,59 +187,33 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
                         >
                           <span className="prefix-pill">{office.prefix}</span>
                           <div>
-                            <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                            <div style={{ fontWeight: 700, fontSize: 14 }}>
                               {office.name}
                             </div>
-                            {office.gstin && (
-                              <div
-                                className="mono"
-                                style={{
-                                  fontSize: 11.5,
-                                  color: 'var(--text-muted)',
-                                }}
+                            {office.groupName && (
+                              <span
+                                className={`badge ${
+                                  office.groupName.toLowerCase().includes('tied')
+                                    ? 'badge-sent'
+                                    : 'badge-partial'
+                                }`}
+                                style={{ marginTop: 3, fontSize: 11 }}
                               >
-                                GSTIN: {office.gstin}
-                              </div>
+                                {office.groupName}
+                              </span>
                             )}
                           </div>
                         </div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>
-                          {office.contactPerson || '—'}
-                        </div>
                         <div
                           style={{
-                            display: 'flex',
-                            gap: 12,
-                            flexWrap: 'wrap',
-                            fontSize: 12,
+                            fontWeight: 600,
+                            fontSize: 12.5,
                             color: 'var(--text-secondary)',
-                            marginTop: 2,
                           }}
                         >
-                          {office.phone && (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 4,
-                              }}
-                            >
-                              <Phone size={12} /> {office.phone}
-                            </span>
-                          )}
-                          {office.email && (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 4,
-                              }}
-                            >
-                              <Mail size={12} /> {office.email}
-                            </span>
-                          )}
+                          {office.companyName || office.name}
                         </div>
                         {office.address && (
                           <div
@@ -198,30 +221,27 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
                               fontSize: 12,
                               color: 'var(--text-muted)',
                               marginTop: 2,
+                              maxWidth: 420,
                             }}
                           >
                             {office.address}
                           </div>
                         )}
                       </td>
-                      <td className="text-right tabular">
-                        {office.defaultTiffinEstimate || 0} tiffins
+                      <td className="text-right tabular" style={{ fontWeight: 700 }}>
+                        {formatCurrency(office.foodPrice, currencySymbol)}
                       </td>
                       <td className="text-right tabular">
                         {officeBills.length}
-                      </td>
-                      <td className="text-right tabular" style={{ fontWeight: 600 }}>
-                        {formatCurrency(stats.billed, currencySymbol)}
                       </td>
                       <td
                         className="text-right tabular"
                         style={{
                           fontWeight: 700,
-                          color:
-                            stats.due > 0 ? 'var(--rose)' : 'var(--emerald)',
+                          color: due > 0 ? 'var(--rose)' : 'var(--emerald)',
                         }}
                       >
-                        {formatCurrency(stats.due, currencySymbol)}
+                        {formatCurrency(due, currencySymbol)}
                       </td>
                       <td className="text-right">
                         <div
@@ -242,7 +262,7 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
                           <button
                             type="button"
                             className="btn btn-ghost btn-icon"
-                            title="Edit Office"
+                            title="Edit Branch"
                             onClick={() => onEditOffice(office)}
                           >
                             <Edit3 size={15} />
@@ -250,7 +270,7 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
                           <button
                             type="button"
                             className="btn btn-danger-ghost btn-icon"
-                            title="Delete Office"
+                            title="Delete Branch"
                             onClick={() => onDeleteOffice(office)}
                           >
                             <Trash2 size={15} />
@@ -281,9 +301,10 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
       >
         <Building2 size={16} color="var(--accent)" />
         <span>
-          <strong>Invoice Code Rule:</strong> Each office automatically takes
-          the first 3 letters of its name (editable per office) to generate bills
-          like <code className="mono">TCS-12-26-02</code>.
+          <strong>Branch Pricing:</strong> Selecting a branch in the Bill
+          Builder automatically applies that branch&apos;s{' '}
+          <strong>Food Price</strong> (e.g. ₹85 for Kotak LFS Group, ₹100 for
+          Kotak Tied Group).
         </span>
       </div>
     </div>
