@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -11,8 +11,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Bill, CorporateOffice, OfficeGroup } from '../types/pos';
-import { calculateBillTotals, formatCurrency } from '../utils/invoice';
+import {
+  calculateBillTotals,
+  formatCurrency,
+  formatDisplayDate,
+} from '../utils/invoice';
 import { StatusBadge } from './StatusBadge';
+import { Pagination } from './Pagination';
 
 interface DashboardViewProps {
   groups: OfficeGroup[];
@@ -38,6 +43,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigateTab,
 }) => {
   const [groupFilter, setGroupFilter] = useState<string>('all');
+  const [branchPage, setBranchPage] = useState(1);
+  const [branchPageSize, setBranchPageSize] = useState(6);
+  const [pendingPage, setPendingPage] = useState(1);
+  const pendingPageSize = 5;
+
+  useEffect(() => {
+    setBranchPage(1);
+  }, [groupFilter, offices.length]);
+
   const summary = bills.reduce(
     (acc, bill) => {
       const t = calculateBillTotals(bill);
@@ -85,6 +99,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   });
 
+  const safeBranchPage = Math.min(
+    branchPage,
+    Math.max(1, Math.ceil(officeDues.length / branchPageSize))
+  );
+  const pagedOfficeDues = officeDues.slice(
+    (safeBranchPage - 1) * branchPageSize,
+    safeBranchPage * branchPageSize
+  );
+
   // Sort pending dues first (overdue -> sent/partial -> recent)
   const pendingBills = [...bills]
     .filter((b) => calculateBillTotals(b).balanceDue > 0)
@@ -97,8 +120,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         paid: 4,
       };
       return (priority[a.status] ?? 9) - (priority[b.status] ?? 9);
-    })
-    .slice(0, 6);
+    });
+
+  const safePendingPage = Math.min(
+    pendingPage,
+    Math.max(1, Math.ceil(pendingBills.length / pendingPageSize))
+  );
+  const pagedPendingBills = pendingBills.slice(
+    (safePendingPage - 1) * pendingPageSize,
+    safePendingPage * pendingPageSize
+  );
 
   return (
     <div>
@@ -163,7 +194,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="kpi-card">
           <div className="kpi-top">
-            <span>Active Corporate Offices</span>
+            <span>Active Branches</span>
             <div
               className="kpi-icon"
               style={{ background: 'var(--blue-soft)', color: 'var(--blue)' }}
@@ -179,7 +210,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               style={{ padding: 0, color: 'var(--blue)' }}
               onClick={() => onNavigateTab('offices')}
             >
-              Manage or add offices <ArrowUpRight size={13} />
+              Manage or add branches <ArrowUpRight size={13} />
             </button>
           </div>
         </div>
@@ -190,7 +221,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="card">
           <div className="card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
             <h2>Branches — Dues Summary</h2>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <button
                 type="button"
                 className={`chip ${groupFilter === 'all' ? 'active' : ''}`}
@@ -217,11 +248,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </button>
             </div>
           </div>
-          <div className="table-wrap">
+
+          {/* Desktop Table */}
+          <div className="table-wrap desktop-only-table">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Office</th>
+                  <th>Office / Branch</th>
                   <th className="text-right">Bills</th>
                   <th className="text-right">Tiffins</th>
                   <th className="text-right">Balance Due</th>
@@ -229,7 +262,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {officeDues.length === 0 ? (
+                {pagedOfficeDues.length === 0 ? (
                   <tr>
                     <td
                       colSpan={5}
@@ -239,11 +272,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         color: 'var(--text-muted)',
                       }}
                     >
-                      No corporate offices added yet.
+                      No branches added yet.
                     </td>
                   </tr>
                 ) : (
-                  officeDues.map(({ office, billCount, tiffins, due }) => (
+                  pagedOfficeDues.map(({ office, billCount, tiffins, due }) => (
                     <tr key={office.id}>
                       <td>
                         <div
@@ -295,12 +328,94 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </tbody>
             </table>
           </div>
+
+          {/* Mobile Card List */}
+          <div className="mobile-card-list">
+            {pagedOfficeDues.length === 0 ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: 20,
+                  color: 'var(--text-muted)',
+                  fontSize: 13.5,
+                }}
+              >
+                No branches added yet.
+              </div>
+            ) : (
+              pagedOfficeDues.map(({ office, billCount, tiffins, due }) => (
+                <div key={office.id} className="mobile-card">
+                  <div className="mobile-card-top">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span className="prefix-pill">{office.prefix}</span>
+                      <div>
+                        <div className="mobile-card-title">{office.name}</div>
+                        <div className="mobile-card-meta">
+                          {office.groupName || office.companyName || 'Corporate'} •{' '}
+                          <strong>
+                            {formatCurrency(office.foodPrice, currencySymbol)}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mobile-card-stats">
+                    <div>
+                      <div className="mobile-card-stat-label">Bills</div>
+                      <div className="mobile-card-stat-val">{billCount}</div>
+                    </div>
+                    <div>
+                      <div className="mobile-card-stat-label">Tiffins</div>
+                      <div className="mobile-card-stat-val">{tiffins}</div>
+                    </div>
+                    <div>
+                      <div className="mobile-card-stat-label">Due</div>
+                      <div
+                        className="mobile-card-stat-val"
+                        style={{
+                          color: due > 0 ? 'var(--rose)' : 'var(--emerald)',
+                        }}
+                      >
+                        {formatCurrency(due, currencySymbol)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mobile-card-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      style={{ width: '100%' }}
+                      onClick={() => onNewBill(office.id)}
+                    >
+                      <FilePlus2 size={14} />
+                      New Bill for {office.name}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <Pagination
+            currentPage={safeBranchPage}
+            totalItems={officeDues.length}
+            pageSize={branchPageSize}
+            onPageChange={setBranchPage}
+            onPageSizeChange={(size) => {
+              setBranchPageSize(size);
+              setBranchPage(1);
+            }}
+            pageSizeOptions={[6, 10, 20]}
+            itemLabel="branches"
+          />
         </div>
 
         {/* Pending Dues Queue */}
         <div className="card">
           <div className="card-header">
-            <h2>Pending Dues & Action Queue</h2>
+            <h2>Pending Dues &amp; Action Queue</h2>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -309,19 +424,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               All Bills
             </button>
           </div>
-          <div className="table-wrap">
+
+          {/* Desktop Table */}
+          <div className="table-wrap desktop-only-table">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Invoice #</th>
-                  <th>Office</th>
+                  <th>Branch</th>
                   <th>Status</th>
                   <th className="text-right">Due</th>
                   <th className="text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {pendingBills.length === 0 ? (
+                {pagedPendingBills.length === 0 ? (
                   <tr>
                     <td
                       colSpan={5}
@@ -336,7 +453,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  pendingBills.map((bill) => {
+                  pagedPendingBills.map((bill) => {
                     const t = calculateBillTotals(bill);
                     return (
                       <tr key={bill.id}>
@@ -347,7 +464,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <div
                             style={{ fontSize: 11.5, color: 'var(--text-muted)' }}
                           >
-                            Due {bill.dueDate}
+                            Due {formatDisplayDate(bill.dueDate)}
                           </div>
                         </td>
                         <td>
@@ -411,6 +528,97 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </tbody>
             </table>
           </div>
+
+          {/* Mobile Card List */}
+          <div className="mobile-card-list">
+            {pagedPendingBills.length === 0 ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: 20,
+                  color: 'var(--emerald)',
+                  fontWeight: 600,
+                  fontSize: 13.5,
+                }}
+              >
+                All corporate bills are settled!
+              </div>
+            ) : (
+              pagedPendingBills.map((bill) => {
+                const t = calculateBillTotals(bill);
+                return (
+                  <div key={bill.id} className="mobile-card">
+                    <div className="mobile-card-top">
+                      <div>
+                        <div className="mono" style={{ fontWeight: 800, fontSize: 14 }}>
+                          {bill.invoiceNumber}
+                        </div>
+                        <div className="mobile-card-title" style={{ marginTop: 2 }}>
+                          {bill.officeNameSnapshot}
+                        </div>
+                        <div className="mobile-card-meta">
+                          {bill.groupNameSnapshot ? `${bill.groupNameSnapshot} • ` : ''}
+                          Due {formatDisplayDate(bill.dueDate)}
+                        </div>
+                      </div>
+                      <StatusBadge status={bill.status} />
+                    </div>
+
+                    <div className="mobile-card-stats cols-2">
+                      <div>
+                        <div className="mobile-card-stat-label">Tiffins</div>
+                        <div className="mobile-card-stat-val">
+                          {t.totalTiffinCount}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="mobile-card-stat-label">Balance Due</div>
+                        <div
+                          className="mobile-card-stat-val"
+                          style={{ color: 'var(--rose)' }}
+                        >
+                          {formatCurrency(t.balanceDue, currencySymbol)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mobile-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onPreviewBill(bill)}
+                      >
+                        <Eye size={14} /> Invoice
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onEditBill(bill)}
+                      >
+                        <Edit3 size={14} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        style={{ background: 'var(--emerald)' }}
+                        onClick={() => onRecordPayment(bill)}
+                      >
+                        <Wallet size={14} /> Pay
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <Pagination
+            currentPage={safePendingPage}
+            totalItems={pendingBills.length}
+            pageSize={pendingPageSize}
+            onPageChange={setPendingPage}
+            itemLabel="pending bills"
+          />
         </div>
       </div>
     </div>

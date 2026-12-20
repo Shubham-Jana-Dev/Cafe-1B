@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -16,6 +16,7 @@ import {
   formatDisplayDate,
 } from '../utils/invoice';
 import { StatusBadge } from './StatusBadge';
+import { Pagination } from './Pagination';
 
 interface BillsLedgerViewProps {
   bills: Bill[];
@@ -42,8 +43,14 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
   const [officeFilter, setOfficeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | BillStatus>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(8);
 
   const sym = settings.currencySymbol || '₹';
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, officeFilter, statusFilter]);
 
   const filteredBills = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -65,6 +72,16 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
       );
     });
   }, [bills, search, officeFilter, statusFilter]);
+
+  const safePage = Math.min(
+    page,
+    Math.max(1, Math.ceil(filteredBills.length / pageSize))
+  );
+  const pagedBills = useMemo(
+    () =>
+      filteredBills.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredBills, safePage, pageSize]
+  );
 
   const filteredSummary = useMemo(() => {
     return filteredBills.reduce(
@@ -105,7 +122,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
       lines,
       `\nTotal: ${formatCurrency(t.finalTotal, sym)}`,
       bill.amountPaid > 0 ? `Paid: ${formatCurrency(bill.amountPaid, sym)}` : '',
-      `*Pending Due: ${formatCurrency(t.balanceDue, sym)}* (Due ${bill.dueDate})`,
+      `*Pending Due: ${formatCurrency(t.balanceDue, sym)}* (Due ${formatDisplayDate(bill.dueDate)})`,
       settings.upiId ? `UPI: ${settings.upiId}` : '',
     ]
       .filter(Boolean)
@@ -122,9 +139,18 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
 
   return (
     <div className="card">
-      <div className="card-header" style={{ flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', flex: 1 }}>
-          <div style={{ position: 'relative', minWidth: 240, flex: 1, maxWidth: 340 }}>
+      <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+            flex: 1,
+            minWidth: 0,
+          }}
+        >
+          <div style={{ position: 'relative', minWidth: 200, flex: '1 1 240px', maxWidth: 340 }}>
             <Search
               size={15}
               style={{
@@ -138,7 +164,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
             <input
               className="input"
               style={{ paddingLeft: 34 }}
-              placeholder="Search invoice # (e.g. TCS-12-26-02) or office..."
+              placeholder="Search invoice # or branch..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -146,21 +172,21 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
 
           <select
             className="select"
-            style={{ width: 190 }}
+            style={{ flex: '1 1 160px', maxWidth: 220 }}
             value={officeFilter}
             onChange={(e) => setOfficeFilter(e.target.value)}
           >
-            <option value="all">All Corporate Offices</option>
+            <option value="all">All Branches</option>
             {offices.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.name} ({o.prefix})
+                {o.name} {o.groupName ? `(${o.groupName})` : `(${o.prefix})`}
               </option>
             ))}
           </select>
 
           <select
             className="select"
-            style={{ width: 170 }}
+            style={{ flex: '1 1 140px', maxWidth: 180 }}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as any)}
           >
@@ -183,11 +209,11 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
       {/* Filter Summary Bar */}
       <div
         style={{
-          padding: '10px 20px',
+          padding: '10px 18px',
           background: 'var(--bg-subtle)',
           borderBottom: '1px solid var(--border)',
           display: 'flex',
-          gap: 24,
+          gap: 18,
           flexWrap: 'wrap',
           fontSize: 13,
           color: 'var(--text-secondary)',
@@ -215,12 +241,13 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
         </span>
       </div>
 
-      <div className="table-wrap">
+      {/* Desktop Table */}
+      <div className="table-wrap desktop-only-table">
         <table className="data-table">
           <thead>
             <tr>
               <th>Invoice #</th>
-              <th>Corporate Office</th>
+              <th>Branch &amp; Group</th>
               <th>Item Counts Breakdown</th>
               <th>Period / Due</th>
               <th>Status</th>
@@ -230,7 +257,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
             </tr>
           </thead>
           <tbody>
-            {filteredBills.length === 0 ? (
+            {pagedBills.length === 0 ? (
               <tr>
                 <td
                   colSpan={8}
@@ -244,7 +271,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
                 </td>
               </tr>
             ) : (
-              filteredBills.map((bill) => {
+              pagedBills.map((bill) => {
                 const t = calculateBillTotals(bill);
                 const breakdown = bill.items
                   .filter((i) => i.quantity > 0)
@@ -289,10 +316,11 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
                     </td>
                     <td>
                       <div style={{ fontSize: 12.5 }}>
-                        {bill.periodStart} → {bill.periodEnd}
+                        {formatDisplayDate(bill.periodStart)} →{' '}
+                        {formatDisplayDate(bill.periodEnd)}
                       </div>
                       <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                        Due: {bill.dueDate}
+                        Due: {formatDisplayDate(bill.dueDate)}
                       </div>
                     </td>
                     <td>
@@ -383,6 +411,149 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
           </tbody>
         </table>
       </div>
+
+      {/* Mobile Card List */}
+      <div className="mobile-card-list">
+        {pagedBills.length === 0 ? (
+          <div
+            style={{
+              textAlign: 'center',
+              padding: 28,
+              color: 'var(--text-muted)',
+              fontSize: 13.5,
+            }}
+          >
+            No matching bills found. Try clearing filters or generate a new bill.
+          </div>
+        ) : (
+          pagedBills.map((bill) => {
+            const t = calculateBillTotals(bill);
+            return (
+              <div key={bill.id} className="mobile-card">
+                <div className="mobile-card-top">
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm mono"
+                      style={{
+                        padding: 0,
+                        fontWeight: 800,
+                        fontSize: 14.5,
+                        color: 'var(--accent)',
+                      }}
+                      onClick={() => onPreviewBill(bill)}
+                    >
+                      {bill.invoiceNumber}
+                    </button>
+                    <div className="mobile-card-title" style={{ marginTop: 2 }}>
+                      {bill.officeNameSnapshot}
+                    </div>
+                    <div className="mobile-card-meta">
+                      {bill.groupNameSnapshot ? `${bill.groupNameSnapshot} • ` : ''}
+                      {formatDisplayDate(bill.periodStart)} →{' '}
+                      {formatDisplayDate(bill.periodEnd)}
+                    </div>
+                  </div>
+                  <StatusBadge status={bill.status} />
+                </div>
+
+                <div className="mobile-card-stats">
+                  <div>
+                    <div className="mobile-card-stat-label">Tiffins</div>
+                    <div className="mobile-card-stat-val">
+                      {t.totalTiffinCount}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mobile-card-stat-label">Total</div>
+                    <div className="mobile-card-stat-val">
+                      {formatCurrency(t.finalTotal, sym)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mobile-card-stat-label">Balance Due</div>
+                    <div
+                      className="mobile-card-stat-val"
+                      style={{
+                        color:
+                          t.balanceDue > 0 ? 'var(--rose)' : 'var(--emerald)',
+                      }}
+                    >
+                      {formatCurrency(t.balanceDue, sym)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mobile-card-meta">
+                  Due: <strong>{formatDisplayDate(bill.dueDate)}</strong>
+                  {bill.amountPaid > 0 && (
+                    <> • Paid {formatCurrency(bill.amountPaid, sym)}</>
+                  )}
+                </div>
+
+                <div className="mobile-card-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    style={{ flex: 1 }}
+                    onClick={() => onPreviewBill(bill)}
+                  >
+                    <Eye size={14} /> View / Print
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onEditBill(bill)}
+                  >
+                    <Edit3 size={14} /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ color: 'var(--emerald)' }}
+                    onClick={() => onRecordPayment(bill)}
+                  >
+                    <Wallet size={14} /> Pay
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon"
+                    title="Copy Dues Reminder"
+                    onClick={() => copyDuesMessage(bill)}
+                  >
+                    {copiedId === bill.id ? (
+                      <Check size={15} color="var(--emerald)" />
+                    ) : (
+                      <Copy size={15} />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger-ghost btn-icon"
+                    title="Delete Bill"
+                    onClick={() => onDeleteBill(bill)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      <Pagination
+        currentPage={safePage}
+        totalItems={filteredBills.length}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        pageSizeOptions={[8, 15, 30]}
+        itemLabel="bills"
+      />
     </div>
   );
 };
