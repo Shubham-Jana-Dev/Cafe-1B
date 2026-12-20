@@ -1307,9 +1307,9 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 </button>
               </div>
 
-              {/* Multi-Date Delivery Matrix Table */}
+              {/* Multi-Date Delivery Matrix Table (Desktop) */}
               <div
-                className="table-wrap"
+                className="table-wrap desktop-only-table"
                 style={{
                   border: '1px solid var(--border)',
                   borderRadius: 10,
@@ -1494,6 +1494,163 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                     </tfoot>
                   )}
                 </table>
+              </div>
+
+              {/* Multi-Date Delivery Cards (Mobile) */}
+              <div className="mobile-card-list" style={{ padding: 0 }}>
+                {weeklyRows.length === 0 ? (
+                  <div
+                    style={{
+                      textAlign: 'center',
+                      padding: 20,
+                      color: 'var(--text-muted)',
+                      fontSize: 13,
+                      border: '1px dashed var(--border-strong)',
+                      borderRadius: 10,
+                    }}
+                  >
+                    No dates added yet. Tap &ldquo;Add Date&rdquo; or &ldquo;Fill Period Dates&rdquo; above.
+                  </div>
+                ) : (
+                  <>
+                    {weeklyRows.map((row, idx) => {
+                      const dayAmount = activeOptions.reduce((sum, opt) => {
+                        const qty = Math.max(
+                          0,
+                          Number(row.quantities[opt.id]) || 0
+                        );
+                        const rate = Math.max(
+                          0,
+                          Number(mealRates[opt.id] ?? opt.defaultPrice) || 0
+                        );
+                        return sum + qty * rate;
+                      }, 0);
+
+                      return (
+                        <div key={row.id} className="mobile-card">
+                          <div className="mobile-card-top" style={{ alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1 }}>
+                              <input
+                                className="input"
+                                type="date"
+                                style={{ padding: '6px 8px', fontSize: 13, flex: 1 }}
+                                value={row.date}
+                                onChange={(e) =>
+                                  updateWeeklyRowDate(row.id, e.target.value)
+                                }
+                              />
+                              <span
+                                className="badge badge-draft"
+                                style={{ flexShrink: 0 }}
+                              >
+                                {getWeekdayShort(row.date)}
+                              </span>
+                            </div>
+                            <strong
+                              className="tabular"
+                              style={{ fontSize: 14.5, color: 'var(--accent)' }}
+                            >
+                              {formatCurrency(dayAmount, currencySymbol)}
+                            </strong>
+                          </div>
+
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(auto-fit, minmax(95px, 1fr))',
+                              gap: 8,
+                            }}
+                          >
+                            {activeOptions.map((opt) => (
+                              <div key={opt.id} className="field">
+                                <label style={{ fontSize: 11.5 }}>
+                                  {opt.name} (
+                                  {formatCurrency(
+                                    mealRates[opt.id] ?? opt.defaultPrice,
+                                    currencySymbol
+                                  )}
+                                  )
+                                </label>
+                                <input
+                                  className="input tabular"
+                                  type="number"
+                                  min={0}
+                                  style={{ fontWeight: 700, padding: '6px 8px' }}
+                                  value={row.quantities[opt.id] ?? 0}
+                                  onChange={(e) =>
+                                    updateWeeklyCellQty(
+                                      row.id,
+                                      opt.id,
+                                      Number(e.target.value)
+                                    )
+                                  }
+                                />
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="mobile-card-actions">
+                            {idx > 0 && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => copyPrevRowToRow(idx)}
+                              >
+                                <CopyPlus size={13} /> Copy Prev Day
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn-danger-ghost btn-sm"
+                              onClick={() => removeWeeklyRow(row.id)}
+                            >
+                              <Trash2 size={13} /> Remove
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    <div
+                      className="mobile-card"
+                      style={{ background: 'var(--bg-subtle)' }}
+                    >
+                      <div className="mobile-card-top">
+                        <strong style={{ fontSize: 13.5 }}>Weekly Totals</strong>
+                        <strong
+                          className="tabular"
+                          style={{ color: 'var(--accent)', fontSize: 15 }}
+                        >
+                          {formatCurrency(
+                            activeOptions.reduce(
+                              (sum, opt) =>
+                                sum +
+                                (weeklyColumnSums[opt.id] || 0) *
+                                  (mealRates[opt.id] ?? opt.defaultPrice),
+                              0
+                            ),
+                            currencySymbol
+                          )}
+                        </strong>
+                      </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: 12,
+                          flexWrap: 'wrap',
+                          fontSize: 12.5,
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        {activeOptions.map((opt) => (
+                          <span key={opt.id} className="tabular">
+                            {opt.name}: <strong>{weeklyColumnSums[opt.id] || 0}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Optional Extra Custom Rows */}
@@ -1866,7 +2023,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
       </div>
 
       {/* RIGHT COLUMN: Bill Total, Manual Price Override, Dues & Save */}
-      <div className="card" style={{ position: 'sticky', top: 88 }}>
+      <div className="card builder-summary-sticky">
         <div className="card-header">
           <h2>3. Total Amount &amp; Dues Summary</h2>
           <span className="badge badge-draft tabular" style={{ fontSize: 12 }}>

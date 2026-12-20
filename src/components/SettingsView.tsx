@@ -128,7 +128,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         <div className="card-body">
-          <div className="table-wrap" style={{ marginBottom: 20 }}>
+          <div className="table-wrap desktop-only-table" style={{ marginBottom: 20 }}>
             <table className="data-table">
               <thead>
                 <tr>
@@ -202,6 +202,74 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="mobile-card-list" style={{ padding: 0, marginBottom: 16 }}>
+            {localMeals.map((meal) => (
+              <div key={meal.id} className="mobile-card">
+                <div className="field">
+                  <label>Option Name</label>
+                  <input
+                    className="input"
+                    value={meal.name}
+                    onChange={(e) =>
+                      updateMeal(meal.id, { name: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label>Description</label>
+                  <input
+                    className="input"
+                    value={meal.description}
+                    onChange={(e) =>
+                      updateMeal(meal.id, { description: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="form-grid">
+                  <div className="field">
+                    <label>Default Price ({localSettings.currencySymbol})</label>
+                    <input
+                      className="input tabular"
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={meal.defaultPrice}
+                      onChange={(e) =>
+                        updateMeal(meal.id, {
+                          defaultPrice: Math.max(
+                            0,
+                            Number(e.target.value) || 0
+                          ),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="field" style={{ justifyContent: 'flex-end' }}>
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontSize: 13.5,
+                        cursor: 'pointer',
+                        padding: '8px 0',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={meal.isActive}
+                        onChange={(e) =>
+                          updateMeal(meal.id, { isActive: e.target.checked })
+                        }
+                      />
+                      {meal.isActive ? 'Active (Shown)' : 'Hidden'}
+                    </label>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
 
           <form
