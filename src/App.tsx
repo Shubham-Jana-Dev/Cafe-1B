@@ -486,6 +486,7 @@ export function App() {
               groups={groups}
               bills={bills}
               offices={offices}
+              settings={settings}
               currencySymbol={settings.currencySymbol}
               onNewBill={handleOpenNewBill}
               onEditBill={handleEditBill}

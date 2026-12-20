@@ -58,7 +58,7 @@ body {
   background: var(--bg-app);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .mono {
@@ -84,9 +84,12 @@ body {
   flex-direction: column;
   justify-content: space-between;
   padding: 20px 14px;
-  position: sticky;
+  position: fixed;
   top: 0;
-  height: 100vh;
+  left: 0;
+  bottom: 0;
+  overflow-y: auto;
+  z-index: 30;
 }
 
 .brand-box {
@@ -189,6 +192,7 @@ body {
 .main-area {
   flex: 1;
   min-width: 0;
+  margin-left: 256px;
   display: flex;
   flex-direction: column;
 }
@@ -1000,7 +1004,12 @@ table.data-table tbody tr:hover {
     width: 100%;
     height: auto;
     position: static;
+    bottom: auto;
+    overflow-y: visible;
     padding: 10px 12px;
+  }
+  .main-area {
+    margin-left: 0;
   }
   .brand-box {
     padding: 4px 4px 12px;

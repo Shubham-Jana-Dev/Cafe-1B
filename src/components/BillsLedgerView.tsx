@@ -5,6 +5,7 @@ import {
   Edit3,
   Eye,
   FilePlus2,
+  FileSpreadsheet,
   Search,
   Trash2,
   Wallet,
@@ -15,6 +16,7 @@ import {
   formatCurrency,
   formatDisplayDate,
 } from '../utils/invoice';
+import { exportBillsReportExcel } from '../utils/excelExport';
 import { StatusBadge } from './StatusBadge';
 import { Pagination } from './Pagination';
 
@@ -200,10 +202,28 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
           </select>
         </div>
 
-        <button type="button" className="btn btn-primary" onClick={onNewBill}>
-          <FilePlus2 size={15} />
-          New Bill
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={filteredBills.length === 0}
+            onClick={() =>
+              exportBillsReportExcel({
+                bills: filteredBills,
+                offices,
+                settings,
+                fileNamePrefix: 'Cafe-1B-Bills-Report',
+              })
+            }
+          >
+            <FileSpreadsheet size={15} />
+            Export Excel (.xlsx)
+          </button>
+          <button type="button" className="btn btn-primary" onClick={onNewBill}>
+            <FilePlus2 size={15} />
+            New Bill
+          </button>
+        </div>
       </div>
 
       {/* Filter Summary Bar */}

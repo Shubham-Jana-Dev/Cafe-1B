@@ -7,15 +7,17 @@ import {
   Edit3,
   Eye,
   FilePlus2,
+  FileSpreadsheet,
   PackageCheck,
   Wallet,
 } from 'lucide-react';
-import { Bill, CorporateOffice, OfficeGroup } from '../types/pos';
+import { Bill, BusinessSettings, CorporateOffice, OfficeGroup } from '../types/pos';
 import {
   calculateBillTotals,
   formatCurrency,
   formatDisplayDate,
 } from '../utils/invoice';
+import { exportBillsReportExcel } from '../utils/excelExport';
 import { StatusBadge } from './StatusBadge';
 import { Pagination } from './Pagination';
 
@@ -23,6 +25,7 @@ interface DashboardViewProps {
   groups: OfficeGroup[];
   bills: Bill[];
   offices: CorporateOffice[];
+  settings: BusinessSettings;
   currencySymbol: string;
   onNewBill: (officeId?: string) => void;
   onEditBill: (bill: Bill) => void;
@@ -35,6 +38,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   groups,
   bills,
   offices,
+  settings,
   currencySymbol,
   onNewBill,
   onEditBill,
@@ -239,6 +243,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {g.name}
                 </button>
               ))}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  const filteredOfficeIds = new Set(
+                    filteredOffices.map((o) => o.id)
+                  );
+                  const scopedBills =
+                    groupFilter === 'all'
+                      ? bills
+                      : bills.filter((b) => filteredOfficeIds.has(b.officeId));
+                  const activeGroupName =
+                    groupFilter === 'all'
+                      ? 'All-Groups'
+                      : groups
+                          .find((g) => g.id === groupFilter)
+                          ?.name.replace(/\s+/g, '-') || 'Group';
+                  exportBillsReportExcel({
+                    bills: scopedBills,
+                    offices: filteredOffices,
+                    settings,
+                    fileNamePrefix: `Cafe-1B-Dues-${activeGroupName}`,
+                  });
+                }}
+              >
+                <FileSpreadsheet size={14} />
+                Export Excel
+              </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"

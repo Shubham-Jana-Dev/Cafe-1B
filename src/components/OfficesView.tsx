@@ -3,6 +3,7 @@ import {
   Building2,
   Edit3,
   FilePlus2,
+  FileSpreadsheet,
   Layers,
   Plus,
   Search,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Bill, CorporateOffice, OfficeGroup } from '../types/pos';
 import { calculateBillTotals, formatCurrency } from '../utils/invoice';
+import { exportBranchesExcel } from '../utils/excelExport';
 import { Pagination } from './Pagination';
 
 interface OfficesViewProps {
@@ -146,14 +148,31 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
             />
           </div>
 
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={onAddOffice}
-          >
-            <Plus size={16} />
-            Add Branch / Office
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={filtered.length === 0}
+              onClick={() =>
+                exportBranchesExcel({
+                  offices: filtered,
+                  bills,
+                  fileNamePrefix: 'Cafe-1B-Branches-Report',
+                })
+              }
+            >
+              <FileSpreadsheet size={15} />
+              Export Excel (.xlsx)
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onAddOffice}
+            >
+              <Plus size={16} />
+              Add Branch / Office
+            </button>
+          </div>
         </div>
 
         {/* Desktop Table */}

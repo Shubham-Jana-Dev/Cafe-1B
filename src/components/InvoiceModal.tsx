@@ -3,6 +3,7 @@ import {
   Check,
   Copy,
   Edit3,
+  FileSpreadsheet,
   Printer,
   Wallet,
   X,
@@ -14,6 +15,7 @@ import {
   formatDisplayDate,
   numberToIndianWords,
 } from '../utils/invoice';
+import { exportSingleInvoiceExcel } from '../utils/excelExport';
 import { StatusBadge } from './StatusBadge';
 import { CafeLogo } from './CafeLogo';
 import cafeStampImg from '../assets/cafe-1b-stamp.png';
@@ -167,6 +169,20 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             >
               {copied ? <Check size={15} /> : <Copy size={15} />}
               {copied ? 'Copied Reminder' : 'Copy Dues Message'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() =>
+                exportSingleInvoiceExcel({
+                  bill,
+                  office,
+                  settings,
+                })
+              }
+            >
+              <FileSpreadsheet size={15} />
+              Excel
             </button>
             <button
               type="button"
