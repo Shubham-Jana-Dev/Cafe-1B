@@ -4,11 +4,14 @@ from flask_cors import CORS
 
 from config import Config
 from db import (
+    _row_to_transaction,
     _upsert_bill,
     _upsert_group,
     _upsert_meal_option,
     _upsert_office,
     _upsert_settings,
+    create_payment_transaction,
+    delete_payment_transaction,
     ensure_database_and_tables,
     fetch_snapshot,
     get_connection,
@@ -34,6 +37,11 @@ def init_once() -> None:
 def _ensure_ready():
     if request.path.startswith("/api/") and request.path != "/api/health":
         init_once()
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(exc: Exception):
+    return jsonify({"error": str(exc)}), 500
 
 
 @app.get("/api/health")
@@ -191,6 +199,38 @@ def delete_bill(bill_id: str):
         return jsonify({"deleted": bill_id})
     finally:
         conn.close()
+
+
+# --- Payment Transactions (Full & Part Payments) ---
+@app.get("/api/transactions")
+def list_transactions():
+    conn = get_connection(use_database=True)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT * FROM payment_transactions ORDER BY payment_date DESC, created_at DESC"
+            )
+            return jsonify([_row_to_transaction(r) for r in cur.fetchall()])
+    finally:
+        conn.close()
+
+
+@app.post("/api/transactions")
+def add_transaction():
+    payload = request.get_json(force=True)
+    override_paid = payload.pop("overrideBillPaid", None)
+    override_status = payload.pop("overrideBillStatus", None)
+    result = create_payment_transaction(
+        payload,
+        override_bill_paid=override_paid,
+        override_bill_status=override_status,
+    )
+    return jsonify(result)
+
+
+@app.delete("/api/transactions/<tx_id>")
+def remove_transaction(tx_id: str):
+    return jsonify(delete_payment_transaction(tx_id))
 
 
 # --- Business Settings ---

@@ -452,7 +452,7 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
           alignItems: 'center',
           gap: 10,
           padding: '12px 16px',
-          borderRadius: 10,
+          borderRadius: 0,
           background: 'var(--bg-surface)',
           border: '1px solid var(--border)',
           fontSize: 13,

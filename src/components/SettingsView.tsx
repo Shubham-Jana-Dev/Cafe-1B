@@ -277,7 +277,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             style={{
               background: 'var(--bg-subtle)',
               border: '1px solid var(--border)',
-              borderRadius: 10,
+              borderRadius: 0,
               padding: 14,
             }}
           >
@@ -527,7 +527,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   gap: 16,
                   flexWrap: 'wrap',
                   padding: '14px 16px',
-                  borderRadius: 10,
+                  borderRadius: 0,
                   border: '1px solid var(--border)',
                   background: 'var(--bg-subtle)',
                 }}
@@ -537,7 +537,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     style={{
                       background: '#fff',
                       border: '1px dashed var(--border-strong)',
-                      borderRadius: 8,
+                      borderRadius: 0,
                       padding: '8px 14px',
                     }}
                   >

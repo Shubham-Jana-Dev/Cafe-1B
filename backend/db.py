@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Any
+import uuid
 import pymysql
 from pymysql.cursors import DictCursor
 
@@ -277,6 +278,7 @@ def _upsert_bill(cur: DictCursor, bill: dict[str, Any]) -> None:
 
     cur.execute("DELETE FROM bill_items WHERE bill_id = %s", (bill["id"],))
     for idx, item in enumerate(bill.get("items", [])):
+        unique_item_id = f"{bill['id']}-{idx}-{uuid.uuid4().hex[:6]}"[:64]
         cur.execute(
             """
             INSERT INTO bill_items (
@@ -285,7 +287,7 @@ def _upsert_bill(cur: DictCursor, bill: dict[str, Any]) -> None:
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
-                item["id"],
+                unique_item_id,
                 bill["id"],
                 item["mealOptionId"],
                 item["label"],
@@ -303,6 +305,7 @@ def seed_initial_data(force_reset: bool = False) -> None:
     try:
         with conn.cursor() as cur:
             if force_reset:
+                cur.execute("DELETE FROM payment_transactions")
                 cur.execute("DELETE FROM bill_items")
                 cur.execute("DELETE FROM bills")
                 cur.execute("DELETE FROM offices")
@@ -410,6 +413,169 @@ def _row_to_settings(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _row_to_transaction(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "billId": row["bill_id"],
+        "officeId": row["office_id"] or "",
+        "invoiceNumber": row["invoice_number"],
+        "groupName": row["group_name"] or "",
+        "officeName": row["office_name"] or "",
+        "amount": float(row["amount"] or 0),
+        "paymentDate": row["payment_date"],
+        "paymentMode": row["payment_mode"] or "UPI",
+        "referenceNo": row["reference_no"] or "",
+        "paymentType": row["payment_type"] or "part",
+        "notes": row["notes"] or "",
+        "createdAt": row["created_at"],
+    }
+
+
+def _compute_bill_final_total(cur: DictCursor, bill_row: dict[str, Any]) -> float:
+    if bill_row["manual_total_override"] is not None:
+        return max(0.0, float(bill_row["manual_total_override"]))
+    cur.execute(
+        "SELECT quantity, unit_price FROM bill_items WHERE bill_id = %s",
+        (bill_row["id"],),
+    )
+    subtotal = sum(
+        max(0, int(r["quantity"] or 0)) * max(0.0, float(r["unit_price"] or 0))
+        for r in cur.fetchall()
+    )
+    delivery = max(0.0, float(bill_row["delivery_charge"] or 0))
+    discount = max(0.0, float(bill_row["discount_amount"] or 0))
+    base = max(0.0, subtotal + delivery - discount)
+    tax_rate = max(0.0, float(bill_row["tax_percent"] or 0))
+    tax_amount = round((base * tax_rate) / 100.0)
+    return max(0.0, base + tax_amount)
+
+
+def create_payment_transaction(
+    tx: dict[str, Any],
+    override_bill_paid: float | None = None,
+    override_bill_status: str | None = None,
+) -> dict[str, Any]:
+    conn = get_connection(use_database=True)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM bills WHERE id = %s", (tx["billId"],))
+            bill_row = cur.fetchone()
+            if not bill_row:
+                raise ValueError(f"Bill not found: {tx['billId']}")
+
+            final_total = _compute_bill_final_total(cur, bill_row)
+            current_paid = max(0.0, float(bill_row["amount_paid"] or 0))
+            tx_amount = float(tx.get("amount", 0))
+
+            if override_bill_paid is not None:
+                new_paid = max(0.0, float(override_bill_paid))
+            else:
+                new_paid = max(0.0, current_paid + tx_amount)
+
+            if override_bill_status:
+                new_status = override_bill_status
+            elif new_paid >= final_total and final_total > 0:
+                new_status = "paid"
+            elif new_paid > 0:
+                new_status = "partial"
+            else:
+                new_status = "sent"
+
+            if not tx.get("paymentType"):
+                if new_paid >= final_total and final_total > 0:
+                    tx["paymentType"] = "full"
+                else:
+                    tx["paymentType"] = "part"
+
+            cur.execute(
+                """
+                INSERT INTO payment_transactions (
+                  id, bill_id, office_id, invoice_number, group_name, office_name,
+                  amount, payment_date, payment_mode, reference_no, payment_type,
+                  notes, created_at
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    tx["id"],
+                    tx["billId"],
+                    tx.get("officeId") or bill_row["office_id"],
+                    tx.get("invoiceNumber") or bill_row["invoice_number"],
+                    tx.get("groupName") or bill_row["group_name_snapshot"] or "",
+                    tx.get("officeName") or bill_row["office_name_snapshot"],
+                    tx_amount,
+                    tx["paymentDate"],
+                    tx.get("paymentMode", "UPI"),
+                    tx.get("referenceNo", ""),
+                    tx.get("paymentType", "part"),
+                    tx.get("notes", ""),
+                    tx["createdAt"],
+                ),
+            )
+
+            now_iso = tx["createdAt"]
+            cur.execute(
+                """
+                UPDATE bills
+                SET amount_paid = %s, status = %s, updated_at = %s
+                WHERE id = %s
+                """,
+                (new_paid, new_status, now_iso, bill_row["id"]),
+            )
+        conn.commit()
+        return {
+            "transaction": tx,
+            "billId": tx["billId"],
+            "amountPaid": new_paid,
+            "status": new_status,
+            "updatedAt": tx["createdAt"],
+        }
+    finally:
+        conn.close()
+
+
+def delete_payment_transaction(tx_id: str) -> dict[str, Any]:
+    conn = get_connection(use_database=True)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT * FROM payment_transactions WHERE id = %s", (tx_id,)
+            )
+            tx_row = cur.fetchone()
+            if not tx_row:
+                return {"deleted": tx_id, "billUpdated": None}
+
+            bill_id = tx_row["bill_id"]
+            tx_amount = float(tx_row["amount"] or 0)
+            cur.execute("DELETE FROM payment_transactions WHERE id = %s", (tx_id,))
+
+            cur.execute("SELECT * FROM bills WHERE id = %s", (bill_id,))
+            bill_row = cur.fetchone()
+            bill_update = None
+            if bill_row:
+                final_total = _compute_bill_final_total(cur, bill_row)
+                current_paid = float(bill_row["amount_paid"] or 0)
+                new_paid = max(0.0, current_paid - tx_amount)
+                if new_paid >= final_total and final_total > 0:
+                    new_status = "paid"
+                elif new_paid > 0:
+                    new_status = "partial"
+                else:
+                    new_status = "sent"
+                cur.execute(
+                    "UPDATE bills SET amount_paid = %s, status = %s WHERE id = %s",
+                    (new_paid, new_status, bill_id),
+                )
+                bill_update = {
+                    "billId": bill_id,
+                    "amountPaid": new_paid,
+                    "status": new_status,
+                }
+        conn.commit()
+        return {"deleted": tx_id, "billUpdated": bill_update}
+    finally:
+        conn.close()
+
+
 def fetch_snapshot() -> dict[str, Any]:
     conn = get_connection(use_database=True)
     try:
@@ -481,6 +647,11 @@ def fetch_snapshot() -> dict[str, Any]:
                     }
                 )
 
+            cur.execute(
+                "SELECT * FROM payment_transactions ORDER BY payment_date DESC, created_at DESC"
+            )
+            transactions = [_row_to_transaction(r) for r in cur.fetchall()]
+
             cur.execute("SELECT * FROM business_settings WHERE id = 'main'")
             settings_row = cur.fetchone()
             settings = (
@@ -494,6 +665,7 @@ def fetch_snapshot() -> dict[str, Any]:
             "offices": offices,
             "mealOptions": meal_options,
             "bills": bills,
+            "transactions": transactions,
             "settings": settings,
         }
     finally:

@@ -1,5 +1,10 @@
 import * as XLSX from 'xlsx';
-import type { Bill, BusinessSettings, CorporateOffice } from '../types/pos';
+import type {
+  Bill,
+  BusinessSettings,
+  CorporateOffice,
+  PaymentTransaction,
+} from '../types/pos';
 import {
   calculateBillTotals,
   formatDisplayDate,
@@ -398,4 +403,87 @@ export function exportSingleInvoiceExcel(params: {
 
   appendSheetFromAoa(wb, bill.invoiceNumber, aoa);
   XLSX.writeFile(wb, `${bill.invoiceNumber}.xlsx`);
+}
+
+const TX_TYPE_LABEL: Record<string, string> = {
+  part: 'Part Payment',
+  full: 'Full Settlement',
+  advance: 'Advance',
+  adjustment: 'Adjustment',
+};
+
+export function exportTransactionsExcel(params: {
+  transactions: PaymentTransaction[];
+  fileNamePrefix?: string;
+}): void {
+  const { transactions, fileNamePrefix = 'Cafe-1B-Transactions' } = params;
+  const wb = XLSX.utils.book_new();
+
+  const header = [
+    'SL NO',
+    'Payment Date',
+    'Invoice No',
+    'Group',
+    'Branch',
+    'Payment Type',
+    'Payment Mode',
+    'Reference / UTR',
+    'Amount Received',
+    'Notes',
+  ];
+
+  let totalReceived = 0;
+  const modeTotals = new Map<string, { count: number; amount: number }>();
+
+  const rows = transactions.map((tx, idx) => {
+    totalReceived += tx.amount;
+    const prev = modeTotals.get(tx.paymentMode) || { count: 0, amount: 0 };
+    modeTotals.set(tx.paymentMode, {
+      count: prev.count + 1,
+      amount: prev.amount + tx.amount,
+    });
+
+    return [
+      idx + 1,
+      formatDisplayDate(tx.paymentDate),
+      tx.invoiceNumber,
+      tx.groupName,
+      tx.officeName,
+      TX_TYPE_LABEL[tx.paymentType] || tx.paymentType,
+      tx.paymentMode,
+      tx.referenceNo,
+      tx.amount,
+      tx.notes,
+    ];
+  });
+
+  appendSheetFromAoa(wb, 'Transactions', [
+    header,
+    ...rows,
+    [
+      '',
+      'TOTAL',
+      `${transactions.length} payment(s)`,
+      '',
+      '',
+      '',
+      '',
+      '',
+      totalReceived,
+      '',
+    ],
+  ]);
+
+  const modeRows = Array.from(modeTotals.entries()).map(([mode, stats]) => [
+    mode,
+    stats.count,
+    stats.amount,
+  ]);
+  appendSheetFromAoa(wb, 'Mode Summary', [
+    ['Payment Mode', 'Transactions Count', 'Total Received'],
+    ...modeRows,
+    ['TOTAL', transactions.length, totalReceived],
+  ]);
+
+  XLSX.writeFile(wb, `${fileNamePrefix}-${getLocalTodayIso()}.xlsx`);
 }

@@ -400,7 +400,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         const qty = Math.max(0, Number(row.quantities[opt.id]) || 0);
         if (qty > 0) {
           generated.push({
-            id: `li-${row.date}-${opt.id}`,
+            id: `li-${row.id}-${opt.id}`,
             mealOptionId: opt.id,
             label: opt.name,
             quantity: qty,
@@ -752,10 +752,11 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     setSaving(true);
     try {
       const now = new Date().toISOString();
+      const billId = editingBill
+        ? editingBill.id
+        : `bill-${crypto.randomUUID().slice(0, 8)}`;
       const billToSave: Bill = {
-        id: editingBill
-          ? editingBill.id
-          : `bill-${crypto.randomUUID().slice(0, 8)}`,
+        id: billId,
         officeId: selectedOffice.id,
         groupNameSnapshot: selectedOffice.groupName || '',
         companyNameSnapshot: selectedOffice.companyName || selectedOffice.name,
@@ -769,8 +770,9 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         dueDate,
         periodStart: finalPeriodStart,
         periodEnd: finalPeriodEnd,
-        items: nonEmptyItems.map((i) => ({
+        items: nonEmptyItems.map((i, idx) => ({
           ...i,
+          id: `li-${billId}-${idx}-${crypto.randomUUID().slice(0, 5)}`,
           label: i.label.trim() || 'Tiffin Item',
           quantity: Math.max(0, Number(i.quantity) || 0),
           unitPrice: Math.max(0, Number(i.unitPrice) || 0),
@@ -788,6 +790,12 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         updatedAt: now,
       };
       await onSaveBill(billToSave, openPreviewAfter);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to save bill. Make sure the Flask backend is running.'
+      );
     } finally {
       setSaving(false);
     }
@@ -804,7 +812,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
               color: 'var(--rose)',
               border: '1px solid var(--rose-border)',
               padding: '11px 14px',
-              borderRadius: 10,
+              borderRadius: 0,
               fontSize: 13.5,
               fontWeight: 500,
             }}
@@ -887,7 +895,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   alignItems: 'center',
                   gap: 8,
                   padding: '8px 12px',
-                  borderRadius: 8,
+                  borderRadius: 0,
                   background: 'var(--amber-soft)',
                   border: '1px solid var(--amber-border)',
                   color: '#92400e',
@@ -949,7 +957,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                       color: 'var(--text-secondary)',
                       background: 'var(--bg-subtle)',
                       border: '1px solid var(--border)',
-                      borderRadius: 8,
+                      borderRadius: 0,
                       padding: '7px 10px',
                     }}
                   >
@@ -1170,7 +1178,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 style={{
                   display: 'inline-flex',
                   padding: 3,
-                  borderRadius: 8,
+                  borderRadius: 0,
                   background: 'var(--bg-subtle)',
                   border: '1px solid var(--border)',
                 }}
@@ -1209,7 +1217,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 style={{
                   background: 'var(--bg-subtle)',
                   border: '1px solid var(--border)',
-                  borderRadius: 10,
+                  borderRadius: 0,
                   padding: '12px 14px',
                 }}
               >
@@ -1312,7 +1320,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 className="table-wrap desktop-only-table"
                 style={{
                   border: '1px solid var(--border)',
-                  borderRadius: 10,
+                  borderRadius: 0,
                 }}
               >
                 <table className="data-table">
@@ -1409,6 +1417,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                                   className="input tabular"
                                   type="number"
                                   min={0}
+                                  placeholder="0"
                                   style={{
                                     width: 82,
                                     marginLeft: 'auto',
@@ -1416,7 +1425,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                                     padding: '6px 8px',
                                     fontWeight: 700,
                                   }}
-                                  value={row.quantities[opt.id] ?? 0}
+                                  value={row.quantities[opt.id] || ''}
                                   onChange={(e) =>
                                     updateWeeklyCellQty(
                                       row.id,
@@ -1506,7 +1515,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                       color: 'var(--text-muted)',
                       fontSize: 13,
                       border: '1px dashed var(--border-strong)',
-                      borderRadius: 10,
+                      borderRadius: 0,
                     }}
                   >
                     No dates added yet. Tap &ldquo;Add Date&rdquo; or &ldquo;Fill Period Dates&rdquo; above.
@@ -1575,8 +1584,9 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                                   className="input tabular"
                                   type="number"
                                   min={0}
+                                  placeholder="0"
                                   style={{ fontWeight: 700, padding: '6px 8px' }}
-                                  value={row.quantities[opt.id] ?? 0}
+                                  value={row.quantities[opt.id] || ''}
                                   onChange={(e) =>
                                     updateWeeklyCellQty(
                                       row.id,
@@ -1836,7 +1846,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                           <input
                             type="number"
                             min={0}
-                            value={item.quantity}
+                            placeholder="0"
+                            value={item.quantity || ''}
                             onChange={(e) =>
                               updateSummaryItem(item.id, {
                                 quantity: Math.max(
@@ -2039,7 +2050,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
             style={{
               background: 'var(--bg-subtle)',
               border: '1px solid var(--border)',
-              borderRadius: 10,
+              borderRadius: 0,
               padding: 14,
               display: 'flex',
               flexDirection: 'column',
@@ -2068,7 +2079,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   className="input tabular"
                   type="number"
                   min={0}
-                  value={deliveryCharge}
+                  placeholder="0"
+                  value={deliveryCharge || ''}
                   onChange={(e) =>
                     setDeliveryCharge(Math.max(0, Number(e.target.value) || 0))
                   }
@@ -2080,7 +2092,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   className="input tabular"
                   type="number"
                   min={0}
-                  value={discountAmount}
+                  placeholder="0"
+                  value={discountAmount || ''}
                   onChange={(e) =>
                     setDiscountAmount(Math.max(0, Number(e.target.value) || 0))
                   }
@@ -2094,7 +2107,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   min={0}
                   max={100}
                   step="any"
-                  value={taxPercent}
+                  placeholder="0"
+                  value={taxPercent || ''}
                   onChange={(e) =>
                     setTaxPercent(Math.max(0, Number(e.target.value) || 0))
                   }
@@ -2127,7 +2141,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 overrideTotalEnabled ? 'var(--accent-border)' : 'var(--border)'
               }`,
               background: overrideTotalEnabled ? 'var(--accent-soft)' : '#fff',
-              borderRadius: 10,
+              borderRadius: 0,
               padding: 12,
             }}
           >
@@ -2220,7 +2234,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   type="number"
                   min={0}
                   step="any"
-                  value={amountPaid}
+                  placeholder="0"
+                  value={amountPaid || ''}
                   onChange={(e) => {
                     const val = Math.max(0, Number(e.target.value) || 0);
                     setAmountPaid(val);
@@ -2262,7 +2277,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
             style={{
               background: '#0f172a',
               color: '#fff',
-              borderRadius: 12,
+              borderRadius: 0,
               padding: 16,
               display: 'flex',
               flexDirection: 'column',

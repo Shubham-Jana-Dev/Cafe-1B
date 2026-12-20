@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Building2,
   CheckCircle2,
   FilePlus2,
@@ -16,24 +17,27 @@ import {
   CorporateOffice,
   MealOption,
   OfficeGroup,
+  PaymentTransaction,
 } from './types/pos';
 import {
   initializePosDb,
+  recordPaymentTransaction,
   removeBill,
   removeOffice,
+  removeTransaction,
   resetDemoDatabase,
   saveBill,
   saveGroup,
   saveMealOptions,
   saveOffice,
   saveSettings,
-  updateBillPayment,
 } from './api/posApi';
 import { DEFAULT_MEAL_OPTIONS, DEFAULT_SETTINGS } from './data/seedData';
 import { calculateBillTotals } from './utils/invoice';
 import { DashboardView } from './components/DashboardView';
 import { BillBuilderView } from './components/BillBuilderView';
 import { BillsLedgerView } from './components/BillsLedgerView';
+import { TransactionsView } from './components/TransactionsView';
 import { OfficesView } from './components/OfficesView';
 import { SettingsView } from './components/SettingsView';
 import { OfficeModal } from './components/OfficeModal';
@@ -42,7 +46,13 @@ import { InvoiceModal } from './components/InvoiceModal';
 import { PaymentModal } from './components/PaymentModal';
 import { CafeLogo } from './components/CafeLogo';
 
-type NavTab = 'dashboard' | 'builder' | 'bills' | 'offices' | 'settings';
+type NavTab =
+  | 'dashboard'
+  | 'builder'
+  | 'bills'
+  | 'transactions'
+  | 'offices'
+  | 'settings';
 
 export function App() {
   const [loading, setLoading] = useState(true);
@@ -54,6 +64,7 @@ export function App() {
   const [mealOptions, setMealOptions] =
     useState<MealOption[]>(DEFAULT_MEAL_OPTIONS);
   const [bills, setBills] = useState<Bill[]>([]);
+  const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
   const [settings, setSettings] = useState<BusinessSettings>(DEFAULT_SETTINGS);
 
   const [editingBill, setEditingBill] = useState<Bill | null>(null);
@@ -67,6 +78,7 @@ export function App() {
   const [editingGroup, setEditingGroup] = useState<OfficeGroup | null>(null);
 
   const [previewBill, setPreviewBill] = useState<Bill | null>(null);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [paymentBill, setPaymentBill] = useState<Bill | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -86,6 +98,7 @@ export function App() {
       setOffices(snap.offices || []);
       setMealOptions(snap.mealOptions || DEFAULT_MEAL_OPTIONS);
       setBills(snap.bills || []);
+      setTransactions(snap.transactions || []);
       setSettings(snap.settings || DEFAULT_SETTINGS);
     } catch (err) {
       setApiError(
@@ -155,23 +168,60 @@ export function App() {
     }
     await removeBill(bill.id);
     setBills((prev) => prev.filter((b) => b.id !== bill.id));
+    setTransactions((prev) => prev.filter((t) => t.billId !== bill.id));
     showToast(`Deleted bill ${bill.invoiceNumber}`);
   };
 
-  const handleSavePayment = async (
-    bill: Bill,
-    newAmountPaid: number,
-    newStatus: BillStatus
+  const openPaymentForBill = (bill: Bill | null) => {
+    setPaymentBill(bill);
+    setPaymentModalOpen(true);
+  };
+
+  const handleSaveTransaction = async (
+    tx: PaymentTransaction,
+    overrideBillPaid?: number,
+    overrideBillStatus?: BillStatus
   ) => {
-    await updateBillPayment(bill.id, newAmountPaid, newStatus);
-    const updated: Bill = {
-      ...bill,
-      amountPaid: newAmountPaid,
-      status: newStatus,
-      updatedAt: new Date().toISOString(),
-    };
-    setBills((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
-    showToast(`Payment saved for ${bill.invoiceNumber}`);
+    const res = await recordPaymentTransaction(
+      tx,
+      overrideBillPaid,
+      overrideBillStatus
+    );
+    setTransactions((prev) => [res.transaction, ...prev]);
+    setBills((prev) =>
+      prev.map((b) =>
+        b.id === res.billId
+          ? {
+              ...b,
+              amountPaid: res.amountPaid,
+              status: res.status,
+              updatedAt: res.updatedAt,
+            }
+          : b
+      )
+    );
+    showToast(`Saved payment for ${tx.invoiceNumber}`);
+  };
+
+  const handleDeleteTransaction = async (tx: PaymentTransaction) => {
+    if (
+      !window.confirm(
+        `Delete payment of ${settings.currencySymbol}${tx.amount} for ${tx.invoiceNumber}? This will update the bill's balance due.`
+      )
+    ) {
+      return;
+    }
+    const res = await removeTransaction(tx.id);
+    setTransactions((prev) => prev.filter((t) => t.id !== tx.id));
+    if (res.billUpdated) {
+      const { billId, amountPaid, status } = res.billUpdated;
+      setBills((prev) =>
+        prev.map((b) =>
+          b.id === billId ? { ...b, amountPaid, status } : b
+        )
+      );
+    }
+    showToast(`Deleted transaction for ${tx.invoiceNumber}`);
   };
 
   const handleSaveGroup = async (group: OfficeGroup) => {
@@ -247,6 +297,7 @@ export function App() {
     setOffices(snap.offices);
     setMealOptions(snap.mealOptions);
     setBills(snap.bills);
+    setTransactions(snap.transactions || []);
     setSettings(snap.settings);
     setEditingBill(null);
     showToast('MySQL demo data restored');
@@ -269,6 +320,11 @@ export function App() {
       title: 'All Bills & Dues Ledger',
       subtitle:
         'Search, edit, print invoices, copy dues reminders, and record branch payments',
+    },
+    transactions: {
+      title: 'Transactions & Part Payments',
+      subtitle:
+        'Track every full payment, part payment, UPI/bank reference, and export Excel logs',
     },
     offices: {
       title: 'Corporate Groups & Branches',
@@ -324,7 +380,7 @@ export function App() {
                 border: '1px solid var(--rose-border)',
                 color: 'var(--rose)',
                 padding: '10px 12px',
-                borderRadius: 8,
+                borderRadius: 0,
                 fontSize: 13,
               }}
             >
@@ -338,7 +394,7 @@ export function App() {
                   background: '#0f172a',
                   color: '#f8fafc',
                   padding: '10px 12px',
-                  borderRadius: 8,
+                  borderRadius: 0,
                   marginTop: 8,
                   fontSize: 12.5,
                   overflowX: 'auto',
@@ -372,7 +428,7 @@ export function App() {
             <div
               style={{
                 background: '#ffffff',
-                borderRadius: 10,
+                borderRadius: 0,
                 padding: '4px 7px',
                 boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
                 flexShrink: 0,
@@ -415,6 +471,17 @@ export function App() {
               {unpaidBillsCount > 0 && (
                 <span className="nav-badge">{unpaidBillsCount} due</span>
               )}
+            </button>
+
+            <button
+              type="button"
+              className={`nav-btn ${
+                activeTab === 'transactions' ? 'active' : ''
+              }`}
+              onClick={() => setActiveTab('transactions')}
+            >
+              <ArrowLeftRight size={18} />
+              Transactions
             </button>
 
             <button
@@ -491,7 +558,7 @@ export function App() {
               onNewBill={handleOpenNewBill}
               onEditBill={handleEditBill}
               onPreviewBill={setPreviewBill}
-              onRecordPayment={setPaymentBill}
+              onRecordPayment={openPaymentForBill}
               onNavigateTab={(tab) => setActiveTab(tab)}
             />
           )}
@@ -527,8 +594,23 @@ export function App() {
               onNewBill={() => handleOpenNewBill()}
               onEditBill={handleEditBill}
               onPreviewBill={setPreviewBill}
-              onRecordPayment={setPaymentBill}
+              onRecordPayment={openPaymentForBill}
               onDeleteBill={handleDeleteBill}
+            />
+          )}
+
+          {activeTab === 'transactions' && (
+            <TransactionsView
+              transactions={transactions}
+              bills={bills}
+              offices={offices}
+              currencySymbol={settings.currencySymbol}
+              onRecordPayment={() => openPaymentForBill(null)}
+              onPreviewBillById={(billId) => {
+                const found = bills.find((b) => b.id === billId);
+                if (found) setPreviewBill(found);
+              }}
+              onDeleteTransaction={handleDeleteTransaction}
             />
           )}
 
@@ -588,17 +670,23 @@ export function App() {
       <InvoiceModal
         bill={previewBill}
         office={offices.find((o) => o.id === previewBill?.officeId)}
+        transactions={transactions.filter(
+          (t) => t.billId === previewBill?.id
+        )}
         settings={settings}
         onClose={() => setPreviewBill(null)}
         onEdit={handleEditBill}
-        onRecordPayment={setPaymentBill}
+        onRecordPayment={openPaymentForBill}
       />
 
       <PaymentModal
+        isOpen={paymentModalOpen}
         bill={paymentBill}
+        bills={bills}
+        transactions={transactions}
         currencySymbol={settings.currencySymbol}
-        onClose={() => setPaymentBill(null)}
-        onSavePayment={handleSavePayment}
+        onClose={() => setPaymentModalOpen(false)}
+        onSaveTransaction={handleSaveTransaction}
       />
 
       {toast && (

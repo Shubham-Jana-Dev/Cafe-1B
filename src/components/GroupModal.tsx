@@ -104,7 +104,7 @@ export const GroupModal: React.FC<GroupModalProps> = ({
                   color: 'var(--rose)',
                   border: '1px solid var(--rose-border)',
                   padding: '9px 12px',
-                  borderRadius: 8,
+                  borderRadius: 0,
                   fontSize: 13,
                   marginBottom: 14,
                 }}

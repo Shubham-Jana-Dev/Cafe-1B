@@ -8,7 +8,12 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { Bill, BusinessSettings, CorporateOffice } from '../types/pos';
+import {
+  Bill,
+  BusinessSettings,
+  CorporateOffice,
+  PaymentTransaction,
+} from '../types/pos';
 import {
   calculateBillTotals,
   formatCurrency,
@@ -24,6 +29,7 @@ import proprietorSigImg from '../assets/proprietor-signature.png';
 interface InvoiceModalProps {
   bill: Bill | null;
   office: CorporateOffice | undefined;
+  transactions?: PaymentTransaction[];
   settings: BusinessSettings;
   onClose: () => void;
   onEdit: (bill: Bill) => void;
@@ -33,6 +39,7 @@ interface InvoiceModalProps {
 export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   bill,
   office,
+  transactions = [],
   settings,
   onClose,
   onEdit,
@@ -208,7 +215,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             <div
               style={{
                 height: 6,
-                borderRadius: 999,
+                borderRadius: 0,
                 background: 'linear-gradient(90deg, #f59e0b 0%, #fbbf24 60%, #ea580c 100%)',
                 marginBottom: 16,
               }}
@@ -219,7 +226,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   style={{
                     background: '#ffffff',
                     border: '1px solid #e2e8f0',
-                    borderRadius: 10,
+                    borderRadius: 0,
                     padding: '6px 8px',
                     flexShrink: 0,
                   }}
@@ -531,7 +538,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               style={{
                 marginTop: 14,
                 padding: '8px 12px',
-                borderRadius: 8,
+                borderRadius: 0,
                 background: '#f0fdf4',
                 border: '1px solid #dcfce7',
                 fontSize: 12.5,
@@ -580,18 +587,41 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     <div style={{ marginTop: 2 }}>{settings.bankDetails}</div>
                   )}
                 </div>
-                <div>
-                  <div
-                    style={{
-                      fontWeight: 700,
-                      color: '#0f172a',
-                      marginBottom: 4,
-                    }}
-                  >
-                    Notes & Terms
+                  <div>
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        color: '#0f172a',
+                        marginBottom: 4,
+                      }}
+                    >
+                      Notes & Terms
+                    </div>
+                    <div>{bill.notes || settings.invoiceFooterNote}</div>
                   </div>
-                  <div>{bill.notes || settings.invoiceFooterNote}</div>
-                </div>
+                  {transactions.length > 0 && (
+                    <div>
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          color: '#0f172a',
+                          marginBottom: 4,
+                        }}
+                      >
+                        Payments / Part Payments Received
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {transactions.map((tx) => (
+                          <div key={tx.id} className="tabular">
+                            • {formatDisplayDate(tx.paymentDate)} —{' '}
+                            <strong>{formatCurrency(tx.amount, sym)}</strong>{' '}
+                            ({tx.paymentMode}
+                            {tx.referenceNo ? `, ${tx.referenceNo}` : ''})
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
               </div>
 
               <div
