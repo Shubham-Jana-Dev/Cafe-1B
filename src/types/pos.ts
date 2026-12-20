@@ -18,6 +18,7 @@ export interface CorporateOffice {
   phone: string;
   email: string;
   address: string;
+  pan?: string;
   gstin: string;
   defaultTiffinEstimate: number;
   notes: string;
@@ -70,12 +71,17 @@ export interface BusinessSettings {
   phone: string;
   email: string;
   address: string;
+  pan?: string;
   gstin: string;
   upiId: string;
   bankDetails: string;
   currencySymbol: string;
   defaultPaymentTermsDays: number;
   invoiceFooterNote: string;
+  showStampOnBills?: boolean;
+  customStampDataUrl?: string | null;
+  showSignatureOnBills?: boolean;
+  customSignatureDataUrl?: string | null;
 }
 
 export interface BillTotals {

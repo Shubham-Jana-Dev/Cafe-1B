@@ -150,6 +150,36 @@ export async function initializePosDb(): Promise<PosDatabaseSnapshot> {
     if (settingsList.length === 0) {
       await putInStore(db, STORES.SETTINGS, DEFAULT_SETTINGS);
       settingsList = [DEFAULT_SETTINGS];
+    } else {
+      // Upgrade initial placeholder settings to real CAFÉ 1B details if unchanged
+      const current = settingsList[0];
+      if (
+        current.phone === '+91 98765 43210' ||
+        current.gstin === '19AABCC1234D1Z5'
+      ) {
+        const upgraded: BusinessSettings = {
+          ...current,
+          businessName:
+            current.businessName === 'Cafe 1B POS'
+              ? DEFAULT_SETTINGS.businessName
+              : current.businessName,
+          phone:
+            current.phone === '+91 98765 43210'
+              ? DEFAULT_SETTINGS.phone
+              : current.phone,
+          address:
+            current.address === 'Plot 1B, Sector V, Salt Lake, Kolkata 700091'
+              ? DEFAULT_SETTINGS.address
+              : current.address,
+          pan: current.pan || DEFAULT_SETTINGS.pan,
+          gstin:
+            current.gstin === '19AABCC1234D1Z5'
+              ? DEFAULT_SETTINGS.gstin
+              : current.gstin,
+        };
+        await putInStore(db, STORES.SETTINGS, upgraded);
+        settingsList = [upgraded];
+      }
     }
 
     // Seed offices and sample bills only if both offices & bills are completely empty
@@ -160,6 +190,30 @@ export async function initializePosDb(): Promise<PosDatabaseSnapshot> {
       ]);
       offices = [...SEED_OFFICES];
       bills = [...SEED_BILLS];
+      localStorage.setItem('cafe1b_multidate_seed_v1', '1');
+    } else if (!localStorage.getItem('cafe1b_multidate_seed_v1')) {
+      // One-time addition of multi-date weekly sample bills into existing demo DB
+      const existingOfficeIds = new Set(offices.map((o) => o.id));
+      const existingBillIds = new Set(bills.map((b) => b.id));
+
+      const officesToAdd = SEED_OFFICES.filter(
+        (o) => o.id === 'office-kotak' && !existingOfficeIds.has(o.id)
+      );
+      const billsToAdd = SEED_BILLS.filter(
+        (b) =>
+          (b.id === 'bill-kot-1' || b.id === 'bill-tcs-weekly') &&
+          !existingBillIds.has(b.id)
+      );
+
+      if (officesToAdd.length > 0) {
+        await putManyInStore(db, STORES.OFFICES, officesToAdd);
+        offices = [...offices, ...officesToAdd];
+      }
+      if (billsToAdd.length > 0) {
+        await putManyInStore(db, STORES.BILLS, billsToAdd);
+        bills = [...bills, ...billsToAdd];
+      }
+      localStorage.setItem('cafe1b_multidate_seed_v1', '1');
     }
 
     mealOptions.sort((a, b) => a.sortOrder - b.sortOrder);

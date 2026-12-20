@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   Copy,
@@ -8,8 +8,15 @@ import {
   X,
 } from 'lucide-react';
 import { Bill, BusinessSettings, CorporateOffice } from '../types/pos';
-import { calculateBillTotals, formatCurrency } from '../utils/invoice';
+import {
+  calculateBillTotals,
+  formatCurrency,
+  formatDisplayDate,
+  numberToIndianWords,
+} from '../utils/invoice';
 import { StatusBadge } from './StatusBadge';
+import cafeStampImg from '../assets/cafe-1b-stamp.png';
+import proprietorSigImg from '../assets/proprietor-signature.png';
 
 interface InvoiceModalProps {
   bill: Bill | null;
@@ -29,32 +36,53 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   onRecordPayment,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [showStamp, setShowStamp] = useState(
+    settings.showStampOnBills !== false
+  );
+  const [showSignature, setShowSignature] = useState(
+    settings.showSignatureOnBills !== false
+  );
+
+  useEffect(() => {
+    setShowStamp(settings.showStampOnBills !== false);
+    setShowSignature(settings.showSignatureOnBills !== false);
+  }, [bill?.id, settings.showStampOnBills, settings.showSignatureOnBills]);
 
   if (!bill) return null;
 
+  const stampSrc = settings.customStampDataUrl || cafeStampImg;
+  const sigSrc = settings.customSignatureDataUrl || proprietorSigImg;
+
   const totals = calculateBillTotals(bill);
   const sym = settings.currencySymbol || '₹';
-  const activeItems = bill.items.filter(
-    (item) => item.quantity > 0 || item.unitPrice > 0
+  const activeItems = [...bill.items]
+    .filter((item) => item.quantity > 0 || item.unitPrice > 0)
+    .sort((a, b) =>
+      (a.deliveryDate || '').localeCompare(b.deliveryDate || '')
+    );
+  const hasAnyDeliveryDate = activeItems.some((item) =>
+    Boolean(item.deliveryDate)
   );
 
   const buildDuesMessage = () => {
     const itemLines = activeItems
       .filter((i) => i.quantity > 0)
-      .map(
-        (i) =>
-          `• ${i.label}: ${i.quantity} × ${formatCurrency(
-            i.unitPrice,
-            sym
-          )} = ${formatCurrency(i.quantity * i.unitPrice, sym)}`
-      )
+      .map((i) => {
+        const prefix = i.deliveryDate
+          ? `${formatDisplayDate(i.deliveryDate)} — `
+          : '';
+        return `• ${prefix}${i.label}: ${i.quantity} × ${formatCurrency(
+          i.unitPrice,
+          sym
+        )} = ${formatCurrency(i.quantity * i.unitPrice, sym)}`;
+      })
       .join('\n');
 
     return [
       `*${settings.businessName}* — Corporate Tiffin Bill`,
       `Office: ${office?.name || bill.officeNameSnapshot}`,
       `Invoice No: *${bill.invoiceNumber}*`,
-      `Delivery Period: ${bill.periodStart} to ${bill.periodEnd}`,
+      `Delivery Period: ${formatDisplayDate(bill.periodStart)} to ${formatDisplayDate(bill.periodEnd)}`,
       `Total Tiffins: ${totals.totalTiffinCount}`,
       ``,
       itemLines,
@@ -65,7 +93,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
         ? `Paid: ${formatCurrency(bill.amountPaid, sym)}`
         : '',
       `*Balance Due: ${formatCurrency(totals.balanceDue, sym)}*`,
-      `Due Date: ${bill.dueDate}`,
+      `Due Date: ${formatDisplayDate(bill.dueDate)}`,
       settings.upiId ? `\nPay via UPI: ${settings.upiId}` : '',
       settings.bankDetails ? `Bank: ${settings.bankDetails}` : '',
       `\nThank you! — ${settings.businessName}`,
@@ -94,6 +122,43 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             <StatusBadge status={bill.status} />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={showStamp}
+                onChange={(e) => setShowStamp(e.target.checked)}
+              />
+              Stamp
+            </label>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                cursor: 'pointer',
+                marginRight: 4,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={showSignature}
+                onChange={(e) => setShowSignature(e.target.checked)}
+              />
+              Signature
+            </label>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -123,11 +188,19 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
         <div className="modal-body" style={{ background: '#f1f5f9' }}>
           <div className="invoice-sheet">
+            <div
+              style={{
+                height: 6,
+                borderRadius: 999,
+                background: 'linear-gradient(90deg, #f59e0b 0%, #fbbf24 60%, #ea580c 100%)',
+                marginBottom: 16,
+              }}
+            />
             <div className="invoice-sheet-header">
               <div>
                 <div
                   style={{
-                    fontSize: 22,
+                    fontSize: 23,
                     fontWeight: 800,
                     letterSpacing: '-0.02em',
                     color: '#0f172a',
@@ -143,17 +216,29 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     fontSize: 12,
                     color: '#64748b',
                     marginTop: 8,
-                    lineHeight: 1.5,
+                    lineHeight: 1.55,
                   }}
                 >
                   {settings.address}
                   <br />
-                  {settings.phone && <span>Phone: {settings.phone} • </span>}
+                  {settings.phone && <span>Phone: {settings.phone}</span>}
+                  {settings.phone && settings.email && <span> • </span>}
                   {settings.email && <span>{settings.email}</span>}
-                  {settings.gstin && (
+                  {(settings.pan || settings.gstin) && (
                     <>
                       <br />
-                      <span>GSTIN: {settings.gstin}</span>
+                      {settings.pan && (
+                        <span>
+                          PAN NO: <strong className="mono">{settings.pan}</strong>
+                        </span>
+                      )}
+                      {settings.pan && settings.gstin && <span> • </span>}
+                      {settings.gstin && (
+                        <span>
+                          GSTIN NO:{' '}
+                          <strong className="mono">{settings.gstin}</strong>
+                        </span>
+                      )}
                     </>
                   )}
                 </div>
@@ -290,6 +375,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 <thead>
                   <tr>
                     <th>#</th>
+                    {hasAnyDeliveryDate && <th>Date</th>}
                     <th>Tiffin / Meal Option</th>
                     <th className="text-right">Count (Qty)</th>
                     <th className="text-right">Unit Price</th>
@@ -300,13 +386,18 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   {activeItems.map((item, idx) => (
                     <tr key={item.id}>
                       <td className="tabular">{idx + 1}</td>
+                      {hasAnyDeliveryDate && (
+                        <td className="tabular" style={{ whiteSpace: 'nowrap', color: '#334155', fontWeight: 500 }}>
+                          {item.deliveryDate
+                            ? formatDisplayDate(item.deliveryDate)
+                            : '—'}
+                        </td>
+                      )}
                       <td>
                         <div style={{ fontWeight: 600 }}>{item.label}</div>
-                        {(item.deliveryDate || item.notes) && (
+                        {item.notes && (
                           <div style={{ fontSize: 12, color: '#64748b' }}>
-                            {[item.deliveryDate, item.notes]
-                              .filter(Boolean)
-                              .join(' • ')}
+                            {item.notes}
                           </div>
                         )}
                       </td>
@@ -395,46 +486,141 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
             <div
               style={{
-                marginTop: 26,
-                paddingTop: 16,
-                borderTop: '1px solid #e2e8f0',
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 20,
+                marginTop: 16,
+                padding: '9px 14px',
+                borderRadius: 8,
+                background: '#f0fdf4',
+                border: '1px solid #dcfce7',
                 fontSize: 12.5,
-                color: '#475569',
+                color: '#1e293b',
               }}
             >
-              <div>
-                <div
-                  style={{
-                    fontWeight: 700,
-                    color: '#0f172a',
-                    marginBottom: 4,
-                  }}
-                >
-                  Payment Details
+              <span style={{ color: '#475569', fontWeight: 600 }}>
+                Total Amount ({sym} - In Words):{' '}
+              </span>
+              <strong style={{ letterSpacing: '0.01em' }}>
+                {numberToIndianWords(totals.finalTotal)}
+              </strong>
+            </div>
+
+            <div
+              style={{
+                marginTop: 26,
+                paddingTop: 18,
+                borderTop: '1px solid #e2e8f0',
+                display: 'grid',
+                gridTemplateColumns: '1.25fr 0.75fr',
+                gap: 24,
+                fontSize: 12.5,
+                color: '#475569',
+                alignItems: 'end',
+              }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div>
+                  <div
+                    style={{
+                      fontWeight: 700,
+                      color: '#0f172a',
+                      marginBottom: 4,
+                    }}
+                  >
+                    Payment Details
+                  </div>
+                  {settings.upiId && (
+                    <div>
+                      UPI ID: <strong className="mono">{settings.upiId}</strong>
+                    </div>
+                  )}
+                  {settings.bankDetails && (
+                    <div style={{ marginTop: 2 }}>{settings.bankDetails}</div>
+                  )}
                 </div>
-                {settings.upiId && (
-                  <div>
-                    UPI ID: <strong className="mono">{settings.upiId}</strong>
+                <div>
+                  <div
+                    style={{
+                      fontWeight: 700,
+                      color: '#0f172a',
+                      marginBottom: 4,
+                    }}
+                  >
+                    Notes & Terms
+                  </div>
+                  <div>{bill.notes || settings.invoiceFooterNote}</div>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-end',
+                  justifyContent: 'flex-end',
+                }}
+              >
+                {showStamp ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                    <div className="invoice-stamp-box">
+                      <img
+                        src={stampSrc}
+                        alt="Cafe 1B Proprietor Stamp"
+                        className="invoice-stamp-img"
+                      />
+                      {showSignature && (
+                        <img
+                          src={sigSrc}
+                          alt="Proprietor Signature"
+                          className="invoice-signature-overlay"
+                        />
+                      )}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        letterSpacing: '0.04em',
+                        color: '#0f172a',
+                        marginTop: 2,
+                        paddingRight: 8,
+                      }}
+                    >
+                      FOR {settings.businessName.toUpperCase()}
+                    </div>
+                  </div>
+                ) : showSignature ? (
+                  <div style={{ textAlign: 'center', width: 190 }}>
+                    <img
+                      src={sigSrc}
+                      alt="Proprietor Signature"
+                      className="invoice-signature-standalone"
+                    />
+                    <div
+                      style={{
+                        paddingTop: 6,
+                        borderTop: '1px solid #cbd5e1',
+                        fontSize: 11.5,
+                        color: '#475569',
+                        fontWeight: 600,
+                      }}
+                    >
+                      Proprietor — {settings.businessName}
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      width: 190,
+                      paddingTop: 46,
+                      borderTop: '1px solid #cbd5e1',
+                      textAlign: 'center',
+                      fontSize: 11.5,
+                      color: '#64748b',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Authorized Signatory
                   </div>
                 )}
-                {settings.bankDetails && (
-                  <div style={{ marginTop: 2 }}>{settings.bankDetails}</div>
-                )}
-              </div>
-              <div>
-                <div
-                  style={{
-                    fontWeight: 700,
-                    color: '#0f172a',
-                    marginBottom: 4,
-                  }}
-                >
-                  Notes & Terms
-                </div>
-                <div>{bill.notes || settings.invoiceFooterNote}</div>
               </div>
             </div>
           </div>

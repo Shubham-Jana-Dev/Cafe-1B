@@ -112,11 +112,91 @@ export function formatCurrency(amount: number, symbol = '₹'): string {
   })}`;
 }
 
+export function toLocalIsoDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getLocalTodayIso(): string {
+  return toLocalIsoDate(new Date());
+}
+
 export function addDaysToIsoDate(isoDate: string, days: number): string {
   const date = new Date(isoDate + 'T00:00:00');
   if (Number.isNaN(date.getTime())) return isoDate;
   date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
+  return toLocalIsoDate(date);
+}
+
+/**
+ * Formats YYYY-MM-DD as DD/MM/YYYY for Indian corporate bills.
+ */
+export function formatDisplayDate(isoDate?: string): string {
+  if (!isoDate) return '';
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+/**
+ * Generates an array of ISO dates between startIso and endIso (inclusive),
+ * optionally skipping Sundays or weekends.
+ */
+export function generateDateRange(
+  startIso: string,
+  endIso: string,
+  skipMode: 'none' | 'sunday' | 'weekend' = 'sunday'
+): string[] {
+  const start = new Date(startIso + 'T00:00:00');
+  const end = new Date(endIso + 'T00:00:00');
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+    return [];
+  }
+  const dates: string[] = [];
+  const cursor = new Date(start);
+  let guard = 0;
+  while (cursor <= end && guard < 62) {
+    const day = cursor.getDay(); // 0=Sun, 6=Sat
+    const skip =
+      (skipMode === 'sunday' && day === 0) ||
+      (skipMode === 'weekend' && (day === 0 || day === 6));
+    if (!skip) {
+      const y = cursor.getFullYear();
+      const m = String(cursor.getMonth() + 1).padStart(2, '0');
+      const d = String(cursor.getDate()).padStart(2, '0');
+      dates.push(`${y}-${m}-${d}`);
+    }
+    cursor.setDate(cursor.getDate() + 1);
+    guard += 1;
+  }
+  return dates;
+}
+
+/**
+ * Returns the Monday..Friday or Monday..Saturday ISO range for the week of refIso.
+ */
+export function getWeekDateRange(
+  refIso: string,
+  daysCount: 5 | 6 = 5,
+  weekOffset = 0
+): { start: string; end: string } {
+  const base = new Date(refIso + 'T00:00:00');
+  if (Number.isNaN(base.getTime())) {
+    return { start: refIso, end: refIso };
+  }
+  const day = base.getDay(); // 0=Sun .. 6=Sat
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const monday = new Date(base);
+  monday.setDate(base.getDate() + diffToMon + weekOffset * 7);
+  const end = new Date(monday);
+  end.setDate(monday.getDate() + (daysCount - 1));
+  const fmt = (dt: Date) =>
+    `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+      dt.getDate()
+    ).padStart(2, '0')}`;
+  return { start: fmt(monday), end: fmt(end) };
 }
 
 export function getMonthName(month: number): string {
@@ -136,3 +216,77 @@ export function getMonthName(month: number): string {
   ];
   return names[(month - 1 + 12) % 12] || 'Dec';
 }
+
+/**
+ * Converts a non-negative integer/number into Indian numbering words (e.g. "THREE THOUSAND FIVE HUNDRED SEVENTY ONLY").
+ */
+export function numberToIndianWords(amount: number): string {
+  const rounded = Math.round(Math.max(0, Number(amount) || 0));
+  if (rounded === 0) return 'ZERO ONLY';
+
+  const ones = [
+    '',
+    'ONE',
+    'TWO',
+    'THREE',
+    'FOUR',
+    'FIVE',
+    'SIX',
+    'SEVEN',
+    'EIGHT',
+    'NINE',
+    'TEN',
+    'ELEVEN',
+    'TWELVE',
+    'THIRTEEN',
+    'FOURTEEN',
+    'FIFTEEN',
+    'SIXTEEN',
+    'SEVENTEEN',
+    'EIGHTEEN',
+    'NINETEEN',
+  ];
+  const tens = [
+    '',
+    '',
+    'TWENTY',
+    'THIRTY',
+    'FORTY',
+    'FIFTY',
+    'SIXTY',
+    'SEVENTY',
+    'EIGHTY',
+    'NINETY',
+  ];
+
+  const twoDigits = (n: number): string => {
+    if (n === 0) return '';
+    if (n < 20) return ones[n];
+    const t = Math.floor(n / 10);
+    const o = n % 10;
+    return o > 0 ? `${tens[t]} ${ones[o]}` : tens[t];
+  };
+
+  const threeDigits = (n: number): string => {
+    const h = Math.floor(n / 100);
+    const rem = n % 100;
+    const parts: string[] = [];
+    if (h > 0) parts.push(`${ones[h]} HUNDRED`);
+    if (rem > 0) parts.push(twoDigits(rem));
+    return parts.join(' ');
+  };
+
+  const parts: string[] = [];
+  const crore = Math.floor(rounded / 10000000);
+  const lakh = Math.floor((rounded % 10000000) / 100000);
+  const thousand = Math.floor((rounded % 100000) / 1000);
+  const rest = rounded % 1000;
+
+  if (crore > 0) parts.push(`${twoDigits(crore)} CRORE`);
+  if (lakh > 0) parts.push(`${twoDigits(lakh)} LAKH`);
+  if (thousand > 0) parts.push(`${twoDigits(thousand)} THOUSAND`);
+  if (rest > 0) parts.push(threeDigits(rest));
+
+  return `${parts.join(' ')} ONLY`;
+}
+

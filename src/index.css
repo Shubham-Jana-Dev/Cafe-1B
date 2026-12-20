@@ -793,6 +793,52 @@ table.data-table tbody tr:hover {
   font-weight: 800;
 }
 
+.invoice-stamp-box {
+  position: relative;
+  display: inline-block;
+  width: 205px;
+  max-width: 100%;
+  padding: 4px 6px;
+}
+
+.invoice-stamp-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  user-select: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.invoice-signature-overlay {
+  position: absolute;
+  left: 16%;
+  top: 39%;
+  width: 75%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  user-select: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.invoice-signature-standalone {
+  width: 165px;
+  max-width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  margin: 0 auto 6px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
 /* Responsive */
 @media (max-width: 1120px) {
   .kpi-grid {
