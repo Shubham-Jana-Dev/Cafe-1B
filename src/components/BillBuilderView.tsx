@@ -17,6 +17,7 @@ import {
   BillStatus,
   CorporateOffice,
   MealOption,
+  OfficeGroup,
 } from '../types/pos';
 import {
   addDaysToIsoDate,
@@ -33,6 +34,7 @@ import {
 } from '../utils/invoice';
 
 interface BillBuilderViewProps {
+  groups: OfficeGroup[];
   offices: CorporateOffice[];
   mealOptions: MealOption[];
   existingBills: Bill[];
@@ -136,6 +138,7 @@ function extractWeeklyStateFromBill(
 }
 
 export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
+  groups,
   offices,
   mealOptions,
   existingBills,
@@ -159,6 +162,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
 
   const [entryMode, setEntryMode] = useState<EntryMode>('weekly');
   const [skipSundays, setSkipSundays] = useState(true);
+  const [groupFilter, setGroupFilter] = useState<string>('all');
 
   const [officeId, setOfficeId] = useState<string>('');
   const [officePrefix, setOfficePrefix] = useState<string>('OFC');
@@ -199,9 +203,14 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const buildRatesMap = (opts: MealOption[]) => {
+  const buildRatesMap = (opts: MealOption[], branchFoodPrice?: number) => {
     const map: Record<string, number> = {};
-    for (const o of opts) map[o.id] = o.defaultPrice;
+    for (const o of opts) {
+      map[o.id] =
+        o.id === 'regular-meal' && branchFoodPrice && branchFoodPrice > 0
+          ? branchFoodPrice
+          : o.defaultPrice;
+    }
     return map;
   };
 
@@ -221,6 +230,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
   // Initialize form on create or edit
   useEffect(() => {
     if (editingBill) {
+      const editOffice = offices.find((o) => o.id === editingBill.officeId);
+      setGroupFilter(editOffice?.groupId || 'all');
       setOfficeId(editingBill.officeId);
       setOfficePrefix(editingBill.officePrefix);
       setBillMonth(editingBill.billMonth);
@@ -282,6 +293,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     // Create mode (defaults to Weekly Multi-Date Mon-Fri!)
     const targetOffice =
       offices.find((o) => o.id === preselectedOfficeId) || offices[0];
+    setGroupFilter(targetOffice?.groupId || 'all');
     if (targetOffice) {
       setOfficeId(targetOffice.id);
       setOfficePrefix(targetOffice.prefix);
@@ -311,10 +323,16 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     setDueDate(addDaysToIsoDate(todayIso, defaultPaymentTermsDays));
     setPeriodStart(defaultWeek.start);
     setPeriodEnd(defaultWeek.end);
-    setMealRates(buildRatesMap(activeOptions));
+    setMealRates(buildRatesMap(activeOptions, targetOffice?.foodPrice));
     setWeeklyRows(buildDefaultWeekRows(defaultWeek.start, defaultWeek.end, true));
     setExtraCustomItems([]);
-    setSummaryItems(buildInitialSummaryItems(mealOptions));
+    setSummaryItems(
+      buildInitialSummaryItems(mealOptions).map((item) =>
+        item.mealOptionId === 'regular-meal' && targetOffice?.foodPrice
+          ? { ...item, unitPrice: targetOffice.foodPrice }
+          : item
+      )
+    );
     setDeliveryCharge(0);
     setDiscountAmount(0);
     setTaxPercent(0);
@@ -429,11 +447,38 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     return sums;
   }, [weeklyRows, activeOptions]);
 
+  const filteredOfficesForGroup = useMemo(() => {
+    if (groupFilter === 'all') return offices;
+    return offices.filter((o) => (o.groupId || '') === groupFilter);
+  }, [offices, groupFilter]);
+
+  const handleGroupFilterChange = (nextGroupId: string) => {
+    setGroupFilter(nextGroupId);
+    if (nextGroupId === 'all') return;
+    const groupOffices = offices.filter((o) => (o.groupId || '') === nextGroupId);
+    if (groupOffices.length > 0 && !groupOffices.some((o) => o.id === officeId)) {
+      handleOfficeSelect(groupOffices[0].id);
+    }
+  };
+
   const handleOfficeSelect = (nextOfficeId: string) => {
     setOfficeId(nextOfficeId);
     const nextOffice = offices.find((o) => o.id === nextOfficeId);
     if (nextOffice) {
       setOfficePrefix(nextOffice.prefix);
+      if (nextOffice.foodPrice > 0) {
+        setMealRates((prev) => ({
+          ...prev,
+          'regular-meal': nextOffice.foodPrice,
+        }));
+        setSummaryItems((prev) =>
+          prev.map((item) =>
+            item.mealOptionId === 'regular-meal'
+              ? { ...item, unitPrice: nextOffice.foodPrice }
+              : item
+          )
+        );
+      }
       if (!editingBill) {
         const nextSeq = getNextSequenceCount(
           existingBills,
@@ -712,6 +757,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
           ? editingBill.id
           : `bill-${crypto.randomUUID().slice(0, 8)}`,
         officeId: selectedOffice.id,
+        groupNameSnapshot: selectedOffice.groupName || '',
+        companyNameSnapshot: selectedOffice.companyName || selectedOffice.name,
         officeNameSnapshot: selectedOffice.name,
         officePrefix: deriveOfficePrefix(officePrefix || selectedOffice.prefix),
         billMonth,
@@ -857,22 +904,68 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
             )}
 
             <div className="form-grid">
-              <div className="field">
-                <label>Corporate Office *</label>
-                <select
-                  className="select"
-                  value={officeId}
-                  onChange={(e) => handleOfficeSelect(e.target.value)}
-                >
-                  {offices.length === 0 && (
-                    <option value="">No offices — click + Add New Office</option>
-                  )}
-                  {offices.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name} ({o.prefix})
-                    </option>
-                  ))}
-                </select>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="form-grid">
+                  <div className="field">
+                    <label>Main Group</label>
+                    <select
+                      className="select"
+                      value={groupFilter}
+                      onChange={(e) => handleGroupFilterChange(e.target.value)}
+                    >
+                      <option value="all">All Groups ({offices.length})</option>
+                      {groups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name} ({currencySymbol}
+                          {g.defaultFoodPrice})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label>Branch / Customer *</label>
+                    <select
+                      className="select"
+                      value={officeId}
+                      onChange={(e) => handleOfficeSelect(e.target.value)}
+                    >
+                      {filteredOfficesForGroup.length === 0 && (
+                        <option value="">No branches — click + Add New Office</option>
+                      )}
+                      {filteredOfficesForGroup.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name} ({currencySymbol}
+                          {o.foodPrice})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                {selectedOffice && (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-secondary)',
+                      background: 'var(--bg-subtle)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 8,
+                      padding: '7px 10px',
+                    }}
+                  >
+                    <strong>{selectedOffice.companyName || selectedOffice.name}</strong>
+                    {selectedOffice.groupName ? ` • ${selectedOffice.groupName}` : ''}
+                    {' • '}
+                    <span style={{ color: 'var(--accent)', fontWeight: 700 }}>
+                      Food Rate: {formatCurrency(selectedOffice.foodPrice, currencySymbol)}
+                    </span>
+                    {selectedOffice.address ? (
+                      <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
+                        {selectedOffice.address}
+                      </div>
+                    ) : null}
+                  </div>
+                )}
               </div>
 
               {customInvoiceOverride ? (

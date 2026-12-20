@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -10,11 +10,12 @@ import {
   PackageCheck,
   Wallet,
 } from 'lucide-react';
-import { Bill, CorporateOffice } from '../types/pos';
+import { Bill, CorporateOffice, OfficeGroup } from '../types/pos';
 import { calculateBillTotals, formatCurrency } from '../utils/invoice';
 import { StatusBadge } from './StatusBadge';
 
 interface DashboardViewProps {
+  groups: OfficeGroup[];
   bills: Bill[];
   offices: CorporateOffice[];
   currencySymbol: string;
@@ -26,6 +27,7 @@ interface DashboardViewProps {
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
+  groups,
   bills,
   offices,
   currencySymbol,
@@ -35,6 +37,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onRecordPayment,
   onNavigateTab,
 }) => {
+  const [groupFilter, setGroupFilter] = useState<string>('all');
   const summary = bills.reduce(
     (acc, bill) => {
       const t = calculateBillTotals(bill);
@@ -57,7 +60,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   // Per-office dues rollup
-  const officeDues = offices.map((office) => {
+  const filteredOffices =
+    groupFilter === 'all'
+      ? offices
+      : offices.filter((o) => (o.groupId || '') === groupFilter);
+
+  const officeDues = filteredOffices.map((office) => {
     const officeBills = bills.filter((b) => b.officeId === office.id);
     const agg = officeBills.reduce(
       (acc, b) => {
@@ -180,15 +188,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid-2">
         {/* Office-wise Dues Ledger */}
         <div className="card">
-          <div className="card-header">
-            <h2>Corporate Offices — Dues Summary</h2>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => onNavigateTab('offices')}
-            >
-              All Offices
-            </button>
+          <div className="card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <h2>Branches — Dues Summary</h2>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`chip ${groupFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setGroupFilter('all')}
+              >
+                All ({offices.length})
+              </button>
+              {groups.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  className={`chip ${groupFilter === g.id ? 'active' : ''}`}
+                  onClick={() => setGroupFilter(g.id)}
+                >
+                  {g.name}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onNavigateTab('offices')}
+              >
+                All Branches
+              </button>
+            </div>
           </div>
           <div className="table-wrap">
             <table className="data-table">
@@ -229,16 +256,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <span className="prefix-pill">{office.prefix}</span>
                           <div>
                             <div style={{ fontWeight: 600 }}>{office.name}</div>
-                            {office.contactPerson && (
-                              <div
-                                style={{
-                                  fontSize: 12,
-                                  color: 'var(--text-muted)',
-                                }}
-                              >
-                                {office.contactPerson}
-                              </div>
-                            )}
+                            <div
+                              style={{
+                                fontSize: 11.5,
+                                color: 'var(--text-muted)',
+                              }}
+                            >
+                              {office.groupName ? `${office.groupName} • ` : ''}
+                              {formatCurrency(office.foodPrice, currencySymbol)}
+                            </div>
                           </div>
                         </div>
                       </td>

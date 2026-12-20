@@ -15,6 +15,7 @@ import {
   numberToIndianWords,
 } from '../utils/invoice';
 import { StatusBadge } from './StatusBadge';
+import { CafeLogo } from './CafeLogo';
 import cafeStampImg from '../assets/cafe-1b-stamp.png';
 import proprietorSigImg from '../assets/proprietor-signature.png';
 
@@ -197,50 +198,63 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               }}
             />
             <div className="invoice-sheet-header">
-              <div>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
                 <div
                   style={{
-                    fontSize: 23,
-                    fontWeight: 800,
-                    letterSpacing: '-0.02em',
-                    color: '#0f172a',
+                    background: '#ffffff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 10,
+                    padding: '6px 8px',
+                    flexShrink: 0,
                   }}
                 >
-                  {settings.businessName}
+                  <CafeLogo height={54} />
                 </div>
-                <div style={{ fontSize: 13, color: '#475569', marginTop: 2 }}>
-                  {settings.tagline}
-                </div>
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: '#64748b',
-                    marginTop: 8,
-                    lineHeight: 1.55,
-                  }}
-                >
-                  {settings.address}
-                  <br />
-                  {settings.phone && <span>Phone: {settings.phone}</span>}
-                  {settings.phone && settings.email && <span> • </span>}
-                  {settings.email && <span>{settings.email}</span>}
-                  {(settings.pan || settings.gstin) && (
-                    <>
-                      <br />
-                      {settings.pan && (
-                        <span>
-                          PAN NO: <strong className="mono">{settings.pan}</strong>
-                        </span>
-                      )}
-                      {settings.pan && settings.gstin && <span> • </span>}
-                      {settings.gstin && (
-                        <span>
-                          GSTIN NO:{' '}
-                          <strong className="mono">{settings.gstin}</strong>
-                        </span>
-                      )}
-                    </>
-                  )}
+                <div>
+                  <div
+                    style={{
+                      fontSize: 23,
+                      fontWeight: 800,
+                      letterSpacing: '-0.02em',
+                      color: '#0f172a',
+                    }}
+                  >
+                    {settings.businessName}
+                  </div>
+                  <div style={{ fontSize: 13, color: '#475569', marginTop: 2 }}>
+                    {settings.tagline}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: '#64748b',
+                      marginTop: 8,
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    {settings.address}
+                    <br />
+                    {settings.phone && <span>Phone: {settings.phone}</span>}
+                    {settings.phone && settings.email && <span> • </span>}
+                    {settings.email && <span>{settings.email}</span>}
+                    {(settings.pan || settings.gstin) && (
+                      <>
+                        <br />
+                        {settings.pan && (
+                          <span>
+                            PAN NO: <strong className="mono">{settings.pan}</strong>
+                          </span>
+                        )}
+                        {settings.pan && settings.gstin && <span> • </span>}
+                        {settings.gstin && (
+                          <span>
+                            GSTIN NO:{' '}
+                            <strong className="mono">{settings.gstin}</strong>
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -303,10 +317,22 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     marginBottom: 4,
                   }}
                 >
-                  Bill To (Corporate Office)
+                  Bill To (Party &amp; Branch)
                 </div>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>
-                  {office?.name || bill.officeNameSnapshot}
+                <div style={{ fontSize: 15.5, fontWeight: 700 }}>
+                  {office?.companyName ||
+                    bill.companyNameSnapshot ||
+                    office?.name ||
+                    bill.officeNameSnapshot}
+                </div>
+                <div style={{ fontSize: 13.5, fontWeight: 600, color: '#0f172a', marginTop: 2 }}>
+                  Branch: {office?.name || bill.officeNameSnapshot}
+                  {(office?.groupName || bill.groupNameSnapshot) && (
+                    <span style={{ color: '#ea580c', fontWeight: 600 }}>
+                      {' '}
+                      ({office?.groupName || bill.groupNameSnapshot})
+                    </span>
+                  )}
                 </div>
                 {office?.contactPerson && (
                   <div style={{ fontSize: 13, color: '#334155', marginTop: 2 }}>
@@ -485,9 +511,10 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
 
             <div
+              className="invoice-words-bar"
               style={{
-                marginTop: 16,
-                padding: '9px 14px',
+                marginTop: 14,
+                padding: '8px 12px',
                 borderRadius: 8,
                 background: '#f0fdf4',
                 border: '1px solid #dcfce7',
@@ -504,13 +531,14 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             </div>
 
             <div
+              className="invoice-footer-grid"
               style={{
-                marginTop: 26,
-                paddingTop: 18,
+                marginTop: 18,
+                paddingTop: 14,
                 borderTop: '1px solid #e2e8f0',
                 display: 'grid',
                 gridTemplateColumns: '1.25fr 0.75fr',
-                gap: 24,
+                gap: 20,
                 fontSize: 12.5,
                 color: '#475569',
                 alignItems: 'end',

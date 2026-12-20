@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { X, Building2 } from 'lucide-react';
-import { CorporateOffice } from '../types/pos';
+import { CorporateOffice, OfficeGroup } from '../types/pos';
 import { deriveOfficePrefix } from '../utils/invoice';
 
 interface OfficeModalProps {
   isOpen: boolean;
   office: CorporateOffice | null;
+  groups: OfficeGroup[];
+  currencySymbol: string;
   onClose: () => void;
   onSave: (office: CorporateOffice) => Promise<void>;
 }
@@ -13,18 +15,23 @@ interface OfficeModalProps {
 export const OfficeModal: React.FC<OfficeModalProps> = ({
   isOpen,
   office,
+  groups,
+  currencySymbol,
   onClose,
   onSave,
 }) => {
+  const [groupId, setGroupId] = useState('');
+  const [companyName, setCompanyName] = useState('');
   const [name, setName] = useState('');
   const [prefix, setPrefix] = useState('');
   const [prefixTouched, setPrefixTouched] = useState(false);
+  const [foodPrice, setFoodPrice] = useState<number>(85);
   const [contactPerson, setContactPerson] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [gstin, setGstin] = useState('');
-  const [defaultTiffinEstimate, setDefaultTiffinEstimate] = useState<number>(20);
+  const [defaultTiffinEstimate, setDefaultTiffinEstimate] = useState<number>(14);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -32,36 +39,56 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     if (office) {
+      setGroupId(office.groupId || '');
+      setCompanyName(office.companyName || '');
       setName(office.name);
       setPrefix(office.prefix);
       setPrefixTouched(true);
+      setFoodPrice(office.foodPrice || 85);
       setContactPerson(office.contactPerson);
       setPhone(office.phone);
       setEmail(office.email);
       setAddress(office.address);
       setGstin(office.gstin);
-      setDefaultTiffinEstimate(office.defaultTiffinEstimate || 20);
+      setDefaultTiffinEstimate(office.defaultTiffinEstimate || 14);
       setNotes(office.notes);
     } else {
+      const defaultGrp = groups[0];
+      setGroupId(defaultGrp?.id || '');
+      setCompanyName(defaultGrp?.companyName || '');
       setName('');
-      setPrefix('');
-      setPrefixTouched(false);
+      setPrefix(defaultGrp?.prefix || '');
+      setPrefixTouched(Boolean(defaultGrp?.prefix));
+      setFoodPrice(defaultGrp?.defaultFoodPrice ?? 85);
       setContactPerson('');
       setPhone('');
       setEmail('');
       setAddress('');
       setGstin('');
-      setDefaultTiffinEstimate(20);
+      setDefaultTiffinEstimate(14);
       setNotes('');
     }
     setError('');
-  }, [isOpen, office]);
+  }, [isOpen, office, groups]);
 
   if (!isOpen) return null;
 
+  const handleGroupChange = (nextGroupId: string) => {
+    setGroupId(nextGroupId);
+    const grp = groups.find((g) => g.id === nextGroupId);
+    if (grp) {
+      setCompanyName(grp.companyName);
+      setFoodPrice(grp.defaultFoodPrice);
+      if (!office) {
+        setPrefix(grp.prefix);
+        setPrefixTouched(true);
+      }
+    }
+  };
+
   const handleNameChange = (val: string) => {
     setName(val);
-    if (!prefixTouched) {
+    if (!prefixTouched && !groupId) {
       setPrefix(val.trim() ? deriveOfficePrefix(val) : '');
     }
   };
@@ -70,17 +97,24 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
     e.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('Corporate office name is required.');
+      setError('Branch / Office name is required.');
       return;
     }
-    const cleanPrefix = deriveOfficePrefix(prefix || trimmedName);
+    const selectedGrp = groups.find((g) => g.id === groupId);
+    const cleanPrefix = deriveOfficePrefix(
+      prefix || companyName || trimmedName
+    );
     setSaving(true);
     try {
       const now = new Date().toISOString();
       await onSave({
         id: office ? office.id : `office-${crypto.randomUUID().slice(0, 8)}`,
+        groupId: selectedGrp?.id || '',
+        groupName: selectedGrp?.name || '',
+        companyName: companyName.trim() || trimmedName,
         name: trimmedName,
         prefix: cleanPrefix,
+        foodPrice: Math.max(0, Number(foodPrice) || 0),
         contactPerson: contactPerson.trim(),
         phone: phone.trim(),
         email: email.trim(),
@@ -104,7 +138,7 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Building2 size={18} color="var(--accent)" />
-            <h3>{office ? 'Edit Corporate Office' : 'Add Corporate Office'}</h3>
+            <h3>{office ? 'Edit Branch / Office' : 'Add Branch / Corporate Office'}</h3>
           </div>
           <button
             type="button"
@@ -136,13 +170,52 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
 
             <div className="form-grid">
               <div className="field">
-                <label>Corporate Office Name *</label>
+                <label>Main Branch Group</label>
+                <select
+                  className="select"
+                  value={groupId}
+                  onChange={(e) => handleGroupChange(e.target.value)}
+                >
+                  <option value="">Standalone / No Group</option>
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({currencySymbol}
+                      {g.defaultFoodPrice})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label>Company Name</label>
                 <input
                   className="input"
-                  placeholder="e.g. TCS, Infosys, Accenture"
+                  placeholder="e.g. KOTAK MAHINDRA LIFE INSURANCE CO. LTD"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                />
+              </div>
+
+              <div className="field">
+                <label>Branch / Customer Name *</label>
+                <input
+                  className="input"
+                  placeholder="e.g. BANSDRONI, BEHALA, CORPORATE HOUSE"
                   value={name}
                   onChange={(e) => handleNameChange(e.target.value)}
                   autoFocus
+                />
+              </div>
+
+              <div className="field">
+                <label>Branch Food Price ({currencySymbol}) *</label>
+                <input
+                  className="input tabular"
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={foodPrice}
+                  onChange={(e) => setFoodPrice(Number(e.target.value))}
                 />
               </div>
 
@@ -152,7 +225,7 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
                   <input
                     className="input mono"
                     maxLength={3}
-                    placeholder="TCS"
+                    placeholder="KOT"
                     value={prefix}
                     onChange={(e) => {
                       setPrefixTouched(true);
@@ -168,10 +241,23 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
               </div>
 
               <div className="field">
+                <label>Typical Daily Tiffins</label>
+                <input
+                  className="input tabular"
+                  type="number"
+                  min={0}
+                  value={defaultTiffinEstimate}
+                  onChange={(e) =>
+                    setDefaultTiffinEstimate(Number(e.target.value))
+                  }
+                />
+              </div>
+
+              <div className="field">
                 <label>Contact Person</label>
                 <input
                   className="input"
-                  placeholder="Facility / HR Manager name"
+                  placeholder="Facility / Branch Manager name"
                   value={contactPerson}
                   onChange={(e) => setContactPerson(e.target.value)}
                 />
@@ -199,34 +285,21 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
               </div>
 
               <div className="field">
-                <label>Typical Daily Tiffins (14–30+)</label>
-                <input
-                  className="input tabular"
-                  type="number"
-                  min={0}
-                  value={defaultTiffinEstimate}
-                  onChange={(e) =>
-                    setDefaultTiffinEstimate(Number(e.target.value))
-                  }
-                />
-              </div>
-
-              <div className="field">
-                <label>Office GSTIN (Optional)</label>
+                <label>GSTIN (Optional)</label>
                 <input
                   className="input mono"
-                  placeholder="19AAAAA0000A1Z5"
+                  placeholder="Optional"
                   value={gstin}
                   onChange={(e) => setGstin(e.target.value)}
                 />
               </div>
 
               <div className="field span-2">
-                <label>Delivery / Billing Address</label>
+                <label>Branch Delivery Address</label>
                 <textarea
                   className="textarea"
                   rows={2}
-                  placeholder="Tower, floor, tech park, city..."
+                  placeholder="Tower, floor, street, Kolkata..."
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                 />
@@ -236,7 +309,7 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
                 <label>Delivery / Billing Notes</label>
                 <input
                   className="input"
-                  placeholder="e.g. Gate pass required, weekly consolidated bill..."
+                  placeholder="e.g. Weekly consolidated bill..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
@@ -256,8 +329,8 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
               {saving
                 ? 'Saving...'
                 : office
-                ? 'Update Office'
-                : 'Save Office'}
+                ? 'Update Branch'
+                : 'Save Branch'}
             </button>
           </div>
         </form>

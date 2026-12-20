@@ -13,7 +13,7 @@ import {
   MealCategory,
   MealOption,
 } from '../types/pos';
-import { exportDatabaseBackup } from '../db/indexedDb';
+import { exportDatabaseBackup } from '../api/posApi';
 import cafeStampImg from '../assets/cafe-1b-stamp.png';
 import proprietorSigImg from '../assets/proprietor-signature.png';
 
@@ -553,12 +553,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </form>
 
-      {/* IndexedDB Demo Controls */}
+      {/* MySQL + Flask Controls */}
       <div className="card">
         <div className="card-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Database size={17} color="var(--accent)" />
-            <h2>IndexedDB Local Storage & Demo Backup</h2>
+            <h2>MySQL Database &amp; Flask Backend Backup</h2>
           </div>
         </div>
         <div
@@ -572,9 +572,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
         >
           <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
-            All corporate offices, tiffin prices, and bills are persisted
-            locally in your browser&apos;s <strong>IndexedDB</strong> (
-            <code className="mono">cafe_1b_pos_db</code>).
+            All groups, branches, tiffin prices, and bills are stored in{' '}
+            <strong>MySQL</strong> (<code className="mono">cafe_1b_pos</code>)
+            via the <strong>Flask</strong> REST API.
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button

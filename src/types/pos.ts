@@ -10,10 +10,26 @@ export interface MealOption {
   sortOrder: number;
 }
 
+export interface OfficeGroup {
+  id: string;
+  name: string; // e.g., "Kotak LFS Group", "Kotak Tied Group"
+  companyName: string; // e.g., "KOTAK MAHINDRA LIFE INSURANCE CO. LTD"
+  prefix: string;
+  defaultFoodPrice: number;
+  description: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CorporateOffice {
   id: string;
-  name: string;
-  prefix: string; // 3-letter uppercase code derived from name (editable)
+  groupId?: string;
+  groupName?: string; // e.g., "Kotak LFS Group"
+  companyName?: string; // e.g., "KOTAK MAHINDRA LIFE INSURANCE CO. LTD"
+  name: string; // Branch Name, e.g., "BANSDRONI"
+  prefix: string; // 3-letter uppercase code, e.g., "KOT"
+  foodPrice: number; // Branch-specific food price (e.g., 85 or 100)
   contactPerson: string;
   phone: string;
   email: string;
@@ -42,12 +58,14 @@ export type BillStatus = 'draft' | 'sent' | 'partial' | 'paid' | 'overdue';
 export interface Bill {
   id: string;
   officeId: string;
-  officeNameSnapshot: string;
+  groupNameSnapshot?: string;
+  companyNameSnapshot?: string;
+  officeNameSnapshot: string; // Branch Name
   officePrefix: string;
   billMonth: number; // 1-12
   billYear: number; // e.g., 2026
   sequenceCount: number; // 1, 2, 3...
-  invoiceNumber: string; // e.g., TCS-12-26-02
+  invoiceNumber: string; // e.g., KOT-12-26-01
   issueDate: string; // YYYY-MM-DD
   dueDate: string; // YYYY-MM-DD
   periodStart: string; // YYYY-MM-DD

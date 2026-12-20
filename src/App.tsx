@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Building2,
   CheckCircle2,
   FilePlus2,
   LayoutDashboard,
   Receipt,
+  RefreshCw,
   Settings,
 } from 'lucide-react';
 import {
@@ -13,6 +15,7 @@ import {
   BusinessSettings,
   CorporateOffice,
   MealOption,
+  OfficeGroup,
 } from './types/pos';
 import {
   initializePosDb,
@@ -20,10 +23,12 @@ import {
   removeOffice,
   resetDemoDatabase,
   saveBill,
+  saveGroup,
   saveMealOptions,
   saveOffice,
   saveSettings,
-} from './db/indexedDb';
+  updateBillPayment,
+} from './api/posApi';
 import { DEFAULT_MEAL_OPTIONS, DEFAULT_SETTINGS } from './data/seedData';
 import { calculateBillTotals } from './utils/invoice';
 import { DashboardView } from './components/DashboardView';
@@ -32,15 +37,19 @@ import { BillsLedgerView } from './components/BillsLedgerView';
 import { OfficesView } from './components/OfficesView';
 import { SettingsView } from './components/SettingsView';
 import { OfficeModal } from './components/OfficeModal';
+import { GroupModal } from './components/GroupModal';
 import { InvoiceModal } from './components/InvoiceModal';
 import { PaymentModal } from './components/PaymentModal';
+import { CafeLogo } from './components/CafeLogo';
 
 type NavTab = 'dashboard' | 'builder' | 'bills' | 'offices' | 'settings';
 
 export function App() {
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
 
+  const [groups, setGroups] = useState<OfficeGroup[]>([]);
   const [offices, setOffices] = useState<CorporateOffice[]>([]);
   const [mealOptions, setMealOptions] =
     useState<MealOption[]>(DEFAULT_MEAL_OPTIONS);
@@ -54,6 +63,9 @@ export function App() {
   const [editingOffice, setEditingOffice] = useState<CorporateOffice | null>(
     null
   );
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<OfficeGroup | null>(null);
+
   const [previewBill, setPreviewBill] = useState<Bill | null>(null);
   const [paymentBill, setPaymentBill] = useState<Bill | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -65,23 +77,30 @@ export function App() {
     }, 3000);
   };
 
-  useEffect(() => {
-    let mounted = true;
-    initializePosDb()
-      .then((snap) => {
-        if (!mounted) return;
-        setOffices(snap.offices);
-        setMealOptions(snap.mealOptions);
-        setBills(snap.bills);
-        setSettings(snap.settings);
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
-    return () => {
-      mounted = false;
-    };
+  const loadFromBackend = useCallback(async () => {
+    setLoading(true);
+    setApiError(null);
+    try {
+      const snap = await initializePosDb();
+      setGroups(snap.groups || []);
+      setOffices(snap.offices || []);
+      setMealOptions(snap.mealOptions || DEFAULT_MEAL_OPTIONS);
+      setBills(snap.bills || []);
+      setSettings(snap.settings || DEFAULT_SETTINGS);
+    } catch (err) {
+      setApiError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to connect to Flask + MySQL backend.'
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadFromBackend();
+  }, [loadFromBackend]);
 
   const unpaidBillsCount = useMemo(
     () =>
@@ -144,15 +163,26 @@ export function App() {
     newAmountPaid: number,
     newStatus: BillStatus
   ) => {
+    await updateBillPayment(bill.id, newAmountPaid, newStatus);
     const updated: Bill = {
       ...bill,
       amountPaid: newAmountPaid,
       status: newStatus,
       updatedAt: new Date().toISOString(),
     };
-    await saveBill(updated);
     setBills((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
     showToast(`Payment saved for ${bill.invoiceNumber}`);
+  };
+
+  const handleSaveGroup = async (group: OfficeGroup) => {
+    await saveGroup(group);
+    setGroups((prev) => {
+      const exists = prev.some((g) => g.id === group.id);
+      return exists
+        ? prev.map((g) => (g.id === group.id ? group : g))
+        : [...prev, group];
+    });
+    showToast(`Saved group ${group.name}`);
   };
 
   const handleSaveOffice = async (office: CorporateOffice) => {
@@ -166,18 +196,18 @@ export function App() {
     if (activeTab === 'builder' && !editingBill) {
       setBuilderOfficeId(office.id);
     }
-    showToast(`Saved office ${office.name} (${office.prefix})`);
+    showToast(`Saved branch ${office.name} (${office.prefix})`);
   };
 
   const handleDeleteOffice = async (office: CorporateOffice) => {
     const hasBills = bills.some((b) => b.officeId === office.id);
     const msg = hasBills
-      ? `${office.name} has existing bills. Existing bills will keep their invoice history, but the office will be removed from the directory. Continue?`
-      : `Delete corporate office "${office.name}"?`;
+      ? `${office.name} has existing bills. Existing bills will keep their invoice history, but the branch will be removed from the directory. Continue?`
+      : `Delete branch "${office.name}"?`;
     if (!window.confirm(msg)) return;
     await removeOffice(office.id);
     setOffices((prev) => prev.filter((o) => o.id !== office.id));
-    showToast(`Removed office ${office.name}`);
+    showToast(`Removed branch ${office.name}`);
   };
 
   const handleUpdateMealOptionPrice = async (
@@ -189,65 +219,66 @@ export function App() {
     );
     await saveMealOptions(updated);
     setMealOptions(updated);
-    showToast('Updated default meal price');
+    showToast('Updated default meal price in MySQL');
   };
 
   const handleSaveMealOptions = async (options: MealOption[]) => {
     await saveMealOptions(options);
     setMealOptions(options);
-    showToast('Menu pricing saved to IndexedDB');
+    showToast('Menu pricing saved to MySQL');
   };
 
   const handleSaveSettings = async (nextSettings: BusinessSettings) => {
     await saveSettings(nextSettings);
     setSettings(nextSettings);
-    showToast('Business settings saved');
+    showToast('Business settings saved to MySQL');
   };
 
   const handleResetDemo = async () => {
     if (
       !window.confirm(
-        'Reset IndexedDB to default Cafe 1B POS demo offices, menu prices, and sample bills?'
+        'Reset MySQL database to default Kotak LFS Group, Kotak Tied Group, 19 branches, and sample bills?'
       )
     ) {
       return;
     }
     const snap = await resetDemoDatabase();
+    setGroups(snap.groups);
     setOffices(snap.offices);
     setMealOptions(snap.mealOptions);
     setBills(snap.bills);
     setSettings(snap.settings);
     setEditingBill(null);
-    showToast('Demo data restored');
+    showToast('MySQL demo data restored');
   };
 
   const headerMeta: Record<NavTab, { title: string; subtitle: string }> = {
     dashboard: {
       title: 'Dashboard & Pending Dues',
       subtitle:
-        'Track bulk corporate tiffin deliveries, pending office dues, and recent invoices',
+        'Track Kotak LFS & Tied branch deliveries, pending dues, and weekly invoices',
     },
     builder: {
       title: editingBill
         ? `Edit Bill — ${editingBill.invoiceNumber}`
         : 'New Corporate Tiffin Bill',
       subtitle:
-        'Select office, adjust Regular / Special / Snacks counts & prices, and generate invoice',
+        'Select group & branch, log weekly multi-date tiffin counts, and generate invoice',
     },
     bills: {
       title: 'All Bills & Dues Ledger',
       subtitle:
-        'Search, edit, print invoices, copy dues reminders, and record office payments',
+        'Search, edit, print invoices, copy dues reminders, and record branch payments',
     },
     offices: {
-      title: 'Corporate Offices Directory',
+      title: 'Corporate Groups & Branches',
       subtitle:
-        'Manage client offices, 3-letter invoice prefixes, contacts, and outstanding dues',
+        'Manage Kotak LFS Group (₹85), Kotak Tied Group (₹100), and branch delivery details',
     },
     settings: {
       title: 'Menu Pricing & Cafe 1B Settings',
       subtitle:
-        'Configure Regular Meal, Special Meal, Snacks pricing, payment UPI/Bank info & IndexedDB backup',
+        'Configure meal pricing, payment info, Proprietor stamp & MySQL database backup',
     },
   };
 
@@ -263,7 +294,71 @@ export function App() {
           color: 'var(--text-secondary)',
         }}
       >
-        Loading Cafe 1B POS (IndexedDB)...
+        Connecting to Cafe 1B POS (Flask + MySQL)...
+      </div>
+    );
+  }
+
+  if (apiError) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+        }}
+      >
+        <div className="card" style={{ maxWidth: 560, width: '100%' }}>
+          <div className="card-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <AlertTriangle size={20} color="var(--rose)" />
+              <h2>Backend Connection Required (Flask + MySQL)</h2>
+            </div>
+          </div>
+          <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              style={{
+                background: 'var(--rose-soft)',
+                border: '1px solid var(--rose-border)',
+                color: 'var(--rose)',
+                padding: '10px 12px',
+                borderRadius: 8,
+                fontSize: 13,
+              }}
+            >
+              {apiError}
+            </div>
+            <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              Make sure MySQL is running and the Flask API server is started:
+              <pre
+                className="mono"
+                style={{
+                  background: '#0f172a',
+                  color: '#f8fafc',
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  marginTop: 8,
+                  fontSize: 12.5,
+                  overflowX: 'auto',
+                }}
+              >
+                python backend/app.py
+              </pre>
+            </div>
+            <div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={loadFromBackend}
+              >
+                <RefreshCw size={15} />
+                Retry Connection
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -274,7 +369,17 @@ export function App() {
       <aside className="sidebar no-print">
         <div>
           <div className="brand-box">
-            <div className="brand-logo">1B</div>
+            <div
+              style={{
+                background: '#ffffff',
+                borderRadius: 10,
+                padding: '4px 7px',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+                flexShrink: 0,
+              }}
+            >
+              <CafeLogo height={34} />
+            </div>
             <div>
               <div className="brand-title">{settings.businessName}</div>
               <div className="brand-sub">Tiffin Courier Billing</div>
@@ -288,7 +393,7 @@ export function App() {
               onClick={() => setActiveTab('dashboard')}
             >
               <LayoutDashboard size={18} />
-              Dashboard & Dues
+              Dashboard &amp; Dues
             </button>
 
             <button
@@ -306,7 +411,7 @@ export function App() {
               onClick={() => setActiveTab('bills')}
             >
               <Receipt size={18} />
-              Bills & Invoices
+              Bills &amp; Invoices
               {unpaidBillsCount > 0 && (
                 <span className="nav-badge">{unpaidBillsCount} due</span>
               )}
@@ -318,7 +423,7 @@ export function App() {
               onClick={() => setActiveTab('offices')}
             >
               <Building2 size={18} />
-              Corporate Offices
+              Groups &amp; Branches
             </button>
 
             <button
@@ -327,16 +432,16 @@ export function App() {
               onClick={() => setActiveTab('settings')}
             >
               <Settings size={18} />
-              Menu & Settings
+              Menu &amp; Settings
             </button>
           </nav>
         </div>
 
         <div className="sidebar-footer">
-          <strong>IndexedDB Offline Demo</strong>
+          <strong>Flask + MySQL Connected</strong>
           Invoice format: <span className="mono">OFC-MM-YY-NN</span>
           <div style={{ marginTop: 4, fontSize: 11 }}>
-            e.g. <span className="mono">TCS-12-26-02</span>
+            e.g. <span className="mono">KOT-12-26-01</span>
           </div>
         </div>
       </aside>
@@ -359,7 +464,7 @@ export function App() {
                 }}
               >
                 <Building2 size={15} />
-                + Office
+                + Branch
               </button>
             )}
             {activeTab !== 'builder' && (
@@ -378,6 +483,7 @@ export function App() {
         <main className="page-content">
           {activeTab === 'dashboard' && (
             <DashboardView
+              groups={groups}
               bills={bills}
               offices={offices}
               currencySymbol={settings.currencySymbol}
@@ -391,6 +497,7 @@ export function App() {
 
           {activeTab === 'builder' && (
             <BillBuilderView
+              groups={groups}
               offices={offices}
               mealOptions={mealOptions}
               existingBills={bills}
@@ -426,9 +533,14 @@ export function App() {
 
           {activeTab === 'offices' && (
             <OfficesView
+              groups={groups}
               offices={offices}
               bills={bills}
               currencySymbol={settings.currencySymbol}
+              onAddGroup={() => {
+                setEditingGroup(null);
+                setGroupModalOpen(true);
+              }}
               onAddOffice={() => {
                 setEditingOffice(null);
                 setOfficeModalOpen(true);
@@ -458,8 +570,18 @@ export function App() {
       <OfficeModal
         isOpen={officeModalOpen}
         office={editingOffice}
+        groups={groups}
+        currencySymbol={settings.currencySymbol}
         onClose={() => setOfficeModalOpen(false)}
         onSave={handleSaveOffice}
+      />
+
+      <GroupModal
+        isOpen={groupModalOpen}
+        group={editingGroup}
+        currencySymbol={settings.currencySymbol}
+        onClose={() => setGroupModalOpen(false)}
+        onSave={handleSaveGroup}
       />
 
       <InvoiceModal
