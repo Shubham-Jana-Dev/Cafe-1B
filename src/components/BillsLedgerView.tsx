@@ -10,7 +10,11 @@ import {
   Wallet,
 } from 'lucide-react';
 import { Bill, BillStatus, BusinessSettings, CorporateOffice } from '../types/pos';
-import { calculateBillTotals, formatCurrency } from '../utils/invoice';
+import {
+  calculateBillTotals,
+  formatCurrency,
+  formatDisplayDate,
+} from '../utils/invoice';
 import { StatusBadge } from './StatusBadge';
 
 interface BillsLedgerViewProps {
@@ -75,22 +79,27 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
 
   const copyDuesMessage = async (bill: Bill) => {
     const t = calculateBillTotals(bill);
-    const lines = bill.items
+    const lines = [...bill.items]
       .filter((i) => i.quantity > 0)
-      .map(
-        (i) =>
-          `• ${i.label}: ${i.quantity} × ${formatCurrency(i.unitPrice, sym)} = ${formatCurrency(
-            i.quantity * i.unitPrice,
-            sym
-          )}`
+      .sort((a, b) =>
+        (a.deliveryDate || '').localeCompare(b.deliveryDate || '')
       )
+      .map((i) => {
+        const prefix = i.deliveryDate
+          ? `${formatDisplayDate(i.deliveryDate)} — `
+          : '';
+        return `• ${prefix}${i.label}: ${i.quantity} × ${formatCurrency(
+          i.unitPrice,
+          sym
+        )} = ${formatCurrency(i.quantity * i.unitPrice, sym)}`;
+      })
       .join('\n');
 
     const msg = [
       `*${settings.businessName}* — Corporate Tiffin Dues`,
       `Office: ${bill.officeNameSnapshot}`,
       `Invoice #: *${bill.invoiceNumber}*`,
-      `Period: ${bill.periodStart} to ${bill.periodEnd}`,
+      `Period: ${formatDisplayDate(bill.periodStart)} to ${formatDisplayDate(bill.periodEnd)}`,
       lines,
       `\nTotal: ${formatCurrency(t.finalTotal, sym)}`,
       bill.amountPaid > 0 ? `Paid: ${formatCurrency(bill.amountPaid, sym)}` : '',

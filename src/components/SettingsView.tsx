@@ -14,6 +14,8 @@ import {
   MealOption,
 } from '../types/pos';
 import { exportDatabaseBackup } from '../db/indexedDb';
+import cafeStampImg from '../assets/cafe-1b-stamp.png';
+import proprietorSigImg from '../assets/proprietor-signature.png';
 
 interface SettingsViewProps {
   mealOptions: MealOption[];
@@ -359,14 +361,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </div>
             <div className="field">
-              <label>GSTIN (Optional)</label>
-              <input
-                className="input mono"
-                value={localSettings.gstin}
-                onChange={(e) =>
-                  setLocalSettings({ ...localSettings, gstin: e.target.value })
-                }
-              />
+              <div className="form-grid">
+                <div className="field">
+                  <label>PAN NO</label>
+                  <input
+                    className="input mono"
+                    placeholder="AKPPG9391P"
+                    value={localSettings.pan || ''}
+                    onChange={(e) =>
+                      setLocalSettings({
+                        ...localSettings,
+                        pan: e.target.value.toUpperCase(),
+                      })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label>GSTIN NO</label>
+                  <input
+                    className="input mono"
+                    placeholder="NOT APPLICABLE"
+                    value={localSettings.gstin}
+                    onChange={(e) =>
+                      setLocalSettings({
+                        ...localSettings,
+                        gstin: e.target.value.toUpperCase(),
+                      })
+                    }
+                  />
+                </div>
+              </div>
             </div>
             <div className="field">
               <div className="form-grid">
@@ -423,6 +447,107 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   })
                 }
               />
+            </div>
+
+            <div className="field span-2">
+              <label>Authorized Proprietor Stamp &amp; Signature (Used on Bills)</label>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 16,
+                  flexWrap: 'wrap',
+                  padding: '14px 16px',
+                  borderRadius: 10,
+                  border: '1px solid var(--border)',
+                  background: 'var(--bg-subtle)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
+                  <div
+                    style={{
+                      background: '#fff',
+                      border: '1px dashed var(--border-strong)',
+                      borderRadius: 8,
+                      padding: '8px 14px',
+                    }}
+                  >
+                    <div className="invoice-stamp-box" style={{ width: 165 }}>
+                      {localSettings.showStampOnBills !== false && (
+                        <img
+                          src={localSettings.customStampDataUrl || cafeStampImg}
+                          alt="Cafe 1B Proprietor Stamp"
+                          className="invoice-stamp-img"
+                        />
+                      )}
+                      {localSettings.showSignatureOnBills !== false && (
+                        <img
+                          src={
+                            localSettings.customSignatureDataUrl ||
+                            proprietorSigImg
+                          }
+                          alt="Proprietor Signature"
+                          className={
+                            localSettings.showStampOnBills !== false
+                              ? 'invoice-signature-overlay'
+                              : 'invoice-signature-standalone'
+                          }
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={localSettings.showStampOnBills !== false}
+                        onChange={(e) =>
+                          setLocalSettings({
+                            ...localSettings,
+                            showStampOnBills: e.target.checked,
+                          })
+                        }
+                      />
+                      Include Cafe 1B / Proprietor Stamp on bills
+                    </label>
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={localSettings.showSignatureOnBills !== false}
+                        onChange={(e) =>
+                          setLocalSettings({
+                            ...localSettings,
+                            showSignatureOnBills: e.target.checked,
+                          })
+                        }
+                      />
+                      Include Proprietor Signature inside stamp on bills
+                    </label>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      Authentic transparent PNG signature layered cleanly inside the Cafe 1B Proprietor stamp
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
