@@ -179,7 +179,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="kpi-card">
           <div className="kpi-top">
-            <span>Bulk Tiffins Billed</span>
+            <span>Bulk Lunches Billed</span>
             <div
               className="kpi-icon"
               style={{
@@ -288,7 +288,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <tr>
                   <th>Office / Branch</th>
                   <th className="text-right">Bills</th>
-                  <th className="text-right">Tiffins</th>
+                  <th className="text-right">Lunches</th>
                   <th className="text-right">Balance Due</th>
                   <th className="text-right">Quick Action</th>
                 </tr>
@@ -398,7 +398,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div className="mobile-card-stat-val">{billCount}</div>
                     </div>
                     <div>
-                      <div className="mobile-card-stat-label">Tiffins</div>
+                      <div className="mobile-card-stat-label">Lunches</div>
                       <div className="mobile-card-stat-val">{tiffins}</div>
                     </div>
                     <div>
@@ -506,7 +506,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <div
                             style={{ fontSize: 11.5, color: 'var(--text-muted)' }}
                           >
-                            {t.totalTiffinCount} tiffins
+                            {t.totalTiffinCount} lunches
                           </div>
                         </td>
                         <td>
@@ -598,7 +598,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                     <div className="mobile-card-stats cols-2">
                       <div>
-                        <div className="mobile-card-stat-label">Tiffins</div>
+                        <div className="mobile-card-stat-label">Lunches</div>
                         <div className="mobile-card-stat-val">
                           {t.totalTiffinCount}
                         </div>

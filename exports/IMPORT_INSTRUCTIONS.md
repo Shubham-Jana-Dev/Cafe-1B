@@ -1,6 +1,6 @@
 # Cafe 1B POS — Data Export & Migration Guide
 
-Exported on: `2026-12-24 17:52:41`
+Exported on: `2026-12-26 11:36:55`
 
 ## Contents
 - `cafe_1b_pos_backup.sql`: Full MySQL database dump (schema + all data).

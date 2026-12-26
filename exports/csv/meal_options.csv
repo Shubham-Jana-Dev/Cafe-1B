@@ -1,4 +1,4 @@
 ﻿id,name,description,defaultPrice,category,isActive
 regular-meal,Regular Meal,"Standard corporate lunch box (Dal, 1 Sabzi, 4 Rotis, Rice, Salad)",85.0,meal,True
-special-meal,Special Meal,"Deluxe tiffin (Paneer/Special Sabzi, Dal Makhani, Pulao, 4 Butter Rotis, Sweet)",140.0,meal,True
+special-meal,Special Meal,"Deluxe lunch (Paneer/Special Sabzi, Dal Makhani, Pulao, 4 Butter Rotis, Sweet)",140.0,meal,True
 snacks,Snacks,Evening office box (Samosa / Sandwich / Cutlet + Tea/Coffee pouch),50.0,snacks,True

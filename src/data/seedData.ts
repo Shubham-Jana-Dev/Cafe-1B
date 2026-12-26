@@ -18,7 +18,7 @@ export const DEFAULT_MEAL_OPTIONS: MealOption[] = [
   {
     id: 'special-meal',
     name: 'Special Meal',
-    description: 'Deluxe tiffin (Paneer/Special Sabzi, Dal Makhani, Pulao, 4 Butter Rotis, Sweet)',
+    description: 'Deluxe lunch (Paneer/Special Sabzi, Dal Makhani, Pulao, 4 Butter Rotis, Sweet)',
     defaultPrice: 140,
     category: 'meal',
     isActive: true,
@@ -38,7 +38,7 @@ export const DEFAULT_MEAL_OPTIONS: MealOption[] = [
 export const DEFAULT_SETTINGS: BusinessSettings = {
   id: 'main',
   businessName: 'CAFÉ 1B',
-  tagline: 'Bulk Corporate Tiffin & Courier Delivery',
+  tagline: 'Bulk Corporate Lunch & Courier Delivery',
   phone: '(M) 7003070146 / (W) 8013116936',
   email: 'billing@cafe1b.in',
   address: '1B Balu Hakkak Lane, Park Circus, Kolkata - 700017',
@@ -49,7 +49,7 @@ export const DEFAULT_SETTINGS: BusinessSettings = {
   currencySymbol: '₹',
   defaultPaymentTermsDays: 10,
   invoiceFooterNote:
-    'Please clear pending corporate tiffin dues by the due date. Share payment screenshot on WhatsApp for quick reconciliation.',
+    'Please clear pending corporate lunch dues by the due date. Share payment screenshot on WhatsApp for quick reconciliation.',
   showStampOnBills: true,
   customStampDataUrl: null,
   showSignatureOnBills: true,
@@ -166,7 +166,7 @@ export const SEED_BILLS: Bill[] = [
     manualTotalOverride: null,
     amountPaid: 3620,
     status: 'paid',
-    notes: 'Week 1 bulk tiffins settled via UPI.',
+    notes: 'Week 1 bulk lunches settled via UPI.',
     createdAt: '2026-12-08T14:00:00.000Z',
     updatedAt: '2026-12-10T11:30:00.000Z',
   },

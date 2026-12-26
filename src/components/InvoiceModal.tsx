@@ -89,11 +89,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       .join('\n');
 
     return [
-      `*${settings.businessName}* — Corporate Tiffin Bill`,
+      `*${settings.businessName}* — Corporate Lunch Bill`,
       `Office: ${office?.name || bill.officeNameSnapshot}`,
       `Invoice No: *${bill.invoiceNumber}*`,
       `Delivery Period: ${formatDisplayDate(bill.periodStart)} to ${formatDisplayDate(bill.periodEnd)}`,
-      `Total Tiffins: ${totals.totalTiffinCount}`,
+      `Total Lunches: ${totals.totalTiffinCount}`,
       ``,
       itemLines,
       totals.isOverridden
@@ -291,7 +291,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     color: '#ea580c',
                   }}
                 >
-                  Corporate Tiffin Dues Invoice
+                  Corporate Lunch Dues Invoice
                 </div>
                 <div
                   className="mono"
@@ -397,7 +397,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   Summary
                 </div>
                 <div style={{ fontSize: 13, color: '#334155' }}>
-                  Total Tiffins Delivered:{' '}
+                  Total Lunches Delivered:{' '}
                   <strong className="tabular">{totals.totalTiffinCount}</strong>
                 </div>
                 <div style={{ fontSize: 13, color: '#334155', marginTop: 4 }}>
@@ -426,7 +426,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   <tr>
                     <th>#</th>
                     {hasAnyDeliveryDate && <th>Date</th>}
-                    <th>Tiffin / Meal Option</th>
+                    <th>Lunch / Meal Option</th>
                     <th className="text-right">Count (Qty)</th>
                     <th className="text-right">Unit Price</th>
                     <th className="text-right">Amount</th>
@@ -439,7 +439,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                       {hasAnyDeliveryDate && <td>—</td>}
                       <td>
                         <div style={{ fontWeight: 600 }}>
-                          Consolidated / Adjusted Corporate Tiffin Bill
+                          Consolidated / Adjusted Corporate Lunch Bill
                         </div>
                       </td>
                       <td className="text-right tabular">—</td>

@@ -115,7 +115,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="card-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Utensils size={17} color="var(--accent)" />
-            <h2>Meal Options & Default Tiffin Pricing</h2>
+            <h2>Meal Options & Default Lunch Pricing</h2>
           </div>
           <button
             type="button"
@@ -289,7 +289,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 marginBottom: 10,
               }}
             >
-              Add Another Meal / Tiffin Option (Optional)
+              Add Another Meal / Lunch Option (Optional)
             </div>
             <div className="form-grid-4">
               <div className="field">
@@ -641,7 +641,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
         >
           <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
-            All groups, branches, tiffin prices, and bills are stored in{' '}
+            All groups, branches, lunch prices, and bills are stored in{' '}
             <strong>MySQL</strong> (<code className="mono">cafe_1b_pos</code>)
             via the <strong>Flask</strong> REST API.
           </div>

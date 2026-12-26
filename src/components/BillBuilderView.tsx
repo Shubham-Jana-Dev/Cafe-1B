@@ -705,7 +705,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
       {
         id: `li-custom-${crypto.randomUUID().slice(0, 6)}`,
         mealOptionId: 'custom',
-        label: 'Extra Tiffin / Custom Item',
+        label: 'Extra Lunch / Custom Item',
         quantity: 14,
         unitPrice: mealOptions[0]?.defaultPrice ?? 85,
         deliveryDate: periodStart || todayIso,
@@ -761,7 +761,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     const nonEmptyItems = effectiveLineItems.filter((i) => i.quantity > 0);
     if (nonEmptyItems.length === 0 && !overrideTotalEnabled) {
       setError(
-        'Please enter a tiffin count for at least one date/meal option, or enable manual total override.'
+        'Please enter a lunch count for at least one date/meal option, or enable manual total override.'
       );
       return;
     }
@@ -805,7 +805,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         items: nonEmptyItems.map((i, idx) => ({
           ...i,
           id: `li-${billId}-${idx}-${crypto.randomUUID().slice(0, 5)}`,
-          label: i.label.trim() || 'Tiffin Item',
+          label: i.label.trim() || 'Lunch Item',
           quantity: Math.max(0, Number(i.quantity) || 0),
           unitPrice: Math.max(0, Number(i.unitPrice) || 0),
         })),
@@ -1207,7 +1207,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         <div className="card">
           <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <h2>2. Tiffin Deliveries &amp; Prices</h2>
+              <h2>2. Lunch Deliveries &amp; Prices</h2>
               <span className="badge badge-draft tabular">
                 {entryMode === 'weekly'
                   ? `${weeklyRows.length} date(s)`
@@ -1872,7 +1872,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                             marginBottom: 4,
                           }}
                         >
-                          Tiffin Count
+                          Lunch Count
                         </div>
                         <div className="stepper">
                           <button
@@ -2080,7 +2080,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         <div className="card-header">
           <h2>3. Total Amount &amp; Dues Summary</h2>
           <span className="badge badge-draft tabular" style={{ fontSize: 12 }}>
-            {totals.totalTiffinCount} Tiffins
+            {totals.totalTiffinCount} Lunches
           </span>
         </div>
 
@@ -2310,7 +2310,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
             <textarea
               className="textarea"
               rows={2}
-              placeholder="e.g. Weekly corporate lunch tiffins, send dues reminder to HR..."
+              placeholder="e.g. Weekly corporate lunch deliveries, send dues reminder to HR..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />

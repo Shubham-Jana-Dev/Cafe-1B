@@ -339,9 +339,9 @@ export function App() {
     builder: {
       title: editingBill
         ? `Edit Bill — ${editingBill.invoiceNumber}`
-        : 'New Corporate Tiffin Bill',
+        : 'New Corporate Lunch Bill',
       subtitle:
-        'Select group & branch, log weekly multi-date tiffin counts, and generate invoice',
+        'Select group & branch, log weekly multi-date lunch counts, and generate invoice',
     },
     bills: {
       title: 'All Bills & Dues Ledger',
@@ -465,7 +465,7 @@ export function App() {
             </div>
             <div>
               <div className="brand-title">{settings.businessName}</div>
-              <div className="brand-sub">Tiffin Courier Billing</div>
+              <div className="brand-sub">Lunch Courier Billing</div>
             </div>
           </div>
 
@@ -535,7 +535,7 @@ export function App() {
           <strong>Flask + MySQL Connected</strong>
           Invoice format: <span className="mono">OFC-MM-YY-NN</span>
           <div style={{ marginTop: 4, fontSize: 11 }}>
-            e.g. <span className="mono">KOT-12-26-01</span>
+            e.g. <span className="mono">BAN-12-26-01</span>
           </div>
         </div>
       </aside>
@@ -568,7 +568,7 @@ export function App() {
                 onClick={() => handleOpenNewBill()}
               >
                 <FilePlus2 size={16} />
-                New Tiffin Bill
+                New Lunch Bill
               </button>
             )}
           </div>

@@ -117,7 +117,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
       .join('\n');
 
     const msg = [
-      `*${settings.businessName}* — Corporate Tiffin Dues`,
+      `*${settings.businessName}* — Corporate Lunch Dues`,
       `Office: ${bill.officeNameSnapshot}`,
       `Invoice #: *${bill.invoiceNumber}*`,
       `Period: ${formatDisplayDate(bill.periodStart)} to ${formatDisplayDate(bill.periodEnd)}`,
@@ -244,7 +244,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
           bill(s)
         </span>
         <span>
-          Tiffins:{' '}
+          Lunches:{' '}
           <strong className="tabular">{filteredSummary.tiffins}</strong>
         </span>
         <span>
@@ -328,7 +328,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
                     </td>
                     <td>
                       <div style={{ fontWeight: 600 }} className="tabular">
-                        {t.totalTiffinCount} total tiffins
+                        {t.totalTiffinCount} total lunches
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                         {breakdown || 'Manual total'}
@@ -479,7 +479,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
 
                 <div className="mobile-card-stats">
                   <div>
-                    <div className="mobile-card-stat-label">Tiffins</div>
+                    <div className="mobile-card-stat-label">Lunches</div>
                     <div className="mobile-card-stat-val">
                       {t.totalTiffinCount}
                     </div>

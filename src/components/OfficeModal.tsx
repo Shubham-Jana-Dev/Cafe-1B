@@ -57,8 +57,8 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
       setGroupId(defaultGrp?.id || '');
       setCompanyName(defaultGrp?.companyName || '');
       setName('');
-      setPrefix(defaultGrp?.prefix || '');
-      setPrefixTouched(Boolean(defaultGrp?.prefix));
+      setPrefix('');
+      setPrefixTouched(false);
       setFoodPrice(defaultGrp?.defaultFoodPrice ?? 85);
       setContactPerson('');
       setPhone('');
@@ -79,16 +79,12 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
     if (grp) {
       setCompanyName(grp.companyName);
       setFoodPrice(grp.defaultFoodPrice);
-      if (!office) {
-        setPrefix(grp.prefix);
-        setPrefixTouched(true);
-      }
     }
   };
 
   const handleNameChange = (val: string) => {
     setName(val);
-    if (!prefixTouched && !groupId) {
+    if (!prefixTouched) {
       setPrefix(val.trim() ? deriveOfficePrefix(val) : '');
     }
   };
@@ -101,9 +97,7 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
       return;
     }
     const selectedGrp = groups.find((g) => g.id === groupId);
-    const cleanPrefix = deriveOfficePrefix(
-      prefix || companyName || trimmedName
-    );
+    const cleanPrefix = deriveOfficePrefix(prefix || trimmedName);
     setSaving(true);
     try {
       const now = new Date().toISOString();
@@ -245,7 +239,7 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
               </div>
 
               <div className="field">
-                <label>Typical Daily Tiffins</label>
+                <label>Typical Daily Lunches</label>
                 <input
                   className="input tabular"
                   type="number"
