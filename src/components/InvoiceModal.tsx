@@ -8,7 +8,12 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { Bill, BusinessSettings, CorporateOffice } from '../types/pos';
+import {
+  Bill,
+  BusinessSettings,
+  CorporateOffice,
+  PaymentTransaction,
+} from '../types/pos';
 import {
   calculateBillTotals,
   formatCurrency,
@@ -17,13 +22,13 @@ import {
 } from '../utils/invoice';
 import { exportSingleInvoiceExcel } from '../utils/excelExport';
 import { StatusBadge } from './StatusBadge';
-import { CafeLogo } from './CafeLogo';
 import cafeStampImg from '../assets/cafe-1b-stamp.png';
 import proprietorSigImg from '../assets/proprietor-signature.png';
 
 interface InvoiceModalProps {
   bill: Bill | null;
   office: CorporateOffice | undefined;
+  transactions?: PaymentTransaction[];
   settings: BusinessSettings;
   onClose: () => void;
   onEdit: (bill: Bill) => void;
@@ -33,6 +38,7 @@ interface InvoiceModalProps {
 export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   bill,
   office,
+  transactions = [],
   settings,
   onClose,
   onEdit,
@@ -59,7 +65,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   const totals = calculateBillTotals(bill);
   const sym = settings.currencySymbol || '₹';
   const activeItems = [...bill.items]
-    .filter((item) => item.quantity > 0 || item.unitPrice > 0)
+    .filter((item) => item.quantity > 0)
     .sort((a, b) =>
       (a.deliveryDate || '').localeCompare(b.deliveryDate || '')
     );
@@ -82,11 +88,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
       .join('\n');
 
     return [
-      `*${settings.businessName}* — Corporate Tiffin Bill`,
+      `*${settings.businessName}* — Corporate Lunch Bill`,
       `Office: ${office?.name || bill.officeNameSnapshot}`,
       `Invoice No: *${bill.invoiceNumber}*`,
       `Delivery Period: ${formatDisplayDate(bill.periodStart)} to ${formatDisplayDate(bill.periodEnd)}`,
-      `Total Tiffins: ${totals.totalTiffinCount}`,
+      `Total Lunches: ${totals.totalTiffinCount}`,
       ``,
       itemLines,
       totals.isOverridden
@@ -208,24 +214,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
             <div
               style={{
                 height: 6,
-                borderRadius: 999,
+                borderRadius: 0,
                 background: 'linear-gradient(90deg, #f59e0b 0%, #fbbf24 60%, #ea580c 100%)',
                 marginBottom: 16,
               }}
             />
             <div className="invoice-sheet-header">
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
-                <div
-                  style={{
-                    background: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 10,
-                    padding: '6px 8px',
-                    flexShrink: 0,
-                  }}
-                >
-                  <CafeLogo height={54} />
-                </div>
+              <div>
                 <div>
                   <div
                     style={{
@@ -284,7 +279,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     color: '#ea580c',
                   }}
                 >
-                  Corporate Tiffin Dues Invoice
+                  Corporate Lunch Dues Invoice
                 </div>
                 <div
                   className="mono"
@@ -306,15 +301,16 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   }}
                 >
                   <div>
-                    Issue Date: <strong>{bill.issueDate}</strong>
+                    Issue Date: <strong>{formatDisplayDate(bill.issueDate)}</strong>
                   </div>
                   <div>
-                    Due Date: <strong>{bill.dueDate}</strong>
+                    Due Date: <strong>{formatDisplayDate(bill.dueDate)}</strong>
                   </div>
                   <div>
                     Period:{' '}
                     <strong>
-                      {bill.periodStart} to {bill.periodEnd}
+                      {formatDisplayDate(bill.periodStart)} to{' '}
+                      {formatDisplayDate(bill.periodEnd)}
                     </strong>
                   </div>
                 </div>
@@ -374,42 +370,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   </div>
                 )}
               </div>
-
-              <div style={{ textAlign: 'right' }}>
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    color: '#64748b',
-                    marginBottom: 4,
-                  }}
-                >
-                  Summary
-                </div>
-                <div style={{ fontSize: 13, color: '#334155' }}>
-                  Total Tiffins Delivered:{' '}
-                  <strong className="tabular">{totals.totalTiffinCount}</strong>
-                </div>
-                <div style={{ fontSize: 13, color: '#334155', marginTop: 4 }}>
-                  Bill Sequence:{' '}
-                  <strong className="mono">
-                    #{String(bill.sequenceCount).padStart(2, '0')}
-                  </strong>
-                </div>
-                <div
-                  style={{
-                    marginTop: 8,
-                    fontSize: 18,
-                    fontWeight: 800,
-                    color: totals.balanceDue > 0 ? '#e11d48' : '#059669',
-                  }}
-                  className="tabular"
-                >
-                  Balance Due: {formatCurrency(totals.balanceDue, sym)}
-                </div>
-              </div>
             </div>
 
             <div className="table-wrap">
@@ -418,42 +378,59 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   <tr>
                     <th>#</th>
                     {hasAnyDeliveryDate && <th>Date</th>}
-                    <th>Tiffin / Meal Option</th>
+                    <th>Lunch / Meal Option</th>
                     <th className="text-right">Count (Qty)</th>
                     <th className="text-right">Unit Price</th>
                     <th className="text-right">Amount</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {activeItems.map((item, idx) => (
-                    <tr key={item.id}>
-                      <td className="tabular">{idx + 1}</td>
-                      {hasAnyDeliveryDate && (
-                        <td className="tabular" style={{ whiteSpace: 'nowrap', color: '#334155', fontWeight: 500 }}>
-                          {item.deliveryDate
-                            ? formatDisplayDate(item.deliveryDate)
-                            : '—'}
-                        </td>
-                      )}
+                  {activeItems.length === 0 ? (
+                    <tr>
+                      <td className="tabular">1</td>
+                      {hasAnyDeliveryDate && <td>—</td>}
                       <td>
-                        <div style={{ fontWeight: 600 }}>{item.label}</div>
-                        {item.notes && (
-                          <div style={{ fontSize: 12, color: '#64748b' }}>
-                            {item.notes}
-                          </div>
-                        )}
+                        <div style={{ fontWeight: 600 }}>
+                          Consolidated / Adjusted Corporate Lunch Bill
+                        </div>
                       </td>
-                      <td className="text-right tabular" style={{ fontWeight: 600 }}>
-                        {item.quantity}
-                      </td>
-                      <td className="text-right tabular">
-                        {formatCurrency(item.unitPrice, sym)}
-                      </td>
+                      <td className="text-right tabular">—</td>
+                      <td className="text-right tabular">—</td>
                       <td className="text-right tabular" style={{ fontWeight: 700 }}>
-                        {formatCurrency(item.quantity * item.unitPrice, sym)}
+                        {formatCurrency(totals.finalTotal, sym)}
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    activeItems.map((item, idx) => (
+                      <tr key={item.id}>
+                        <td className="tabular">{idx + 1}</td>
+                        {hasAnyDeliveryDate && (
+                          <td className="tabular" style={{ whiteSpace: 'nowrap', color: '#334155', fontWeight: 500 }}>
+                            {item.deliveryDate
+                              ? formatDisplayDate(item.deliveryDate)
+                              : '—'}
+                          </td>
+                        )}
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{item.label}</div>
+                          {item.notes && (
+                            <div style={{ fontSize: 12, color: '#64748b' }}>
+                              {item.notes}
+                            </div>
+                          )}
+                        </td>
+                        <td className="text-right tabular" style={{ fontWeight: 600 }}>
+                          {item.quantity}
+                        </td>
+                        <td className="text-right tabular">
+                          {formatCurrency(item.unitPrice, sym)}
+                        </td>
+                        <td className="text-right tabular" style={{ fontWeight: 700 }}>
+                          {formatCurrency(item.quantity * item.unitPrice, sym)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -531,7 +508,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               style={{
                 marginTop: 14,
                 padding: '8px 12px',
-                borderRadius: 8,
+                borderRadius: 0,
                 background: '#f0fdf4',
                 border: '1px solid #dcfce7',
                 fontSize: 12.5,
@@ -580,18 +557,41 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     <div style={{ marginTop: 2 }}>{settings.bankDetails}</div>
                   )}
                 </div>
-                <div>
-                  <div
-                    style={{
-                      fontWeight: 700,
-                      color: '#0f172a',
-                      marginBottom: 4,
-                    }}
-                  >
-                    Notes & Terms
+                  <div>
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        color: '#0f172a',
+                        marginBottom: 4,
+                      }}
+                    >
+                      Notes & Terms
+                    </div>
+                    <div>{bill.notes || settings.invoiceFooterNote}</div>
                   </div>
-                  <div>{bill.notes || settings.invoiceFooterNote}</div>
-                </div>
+                  {transactions.length > 0 && (
+                    <div>
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          color: '#0f172a',
+                          marginBottom: 4,
+                        }}
+                      >
+                        Payments / Part Payments Received
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {transactions.map((tx) => (
+                          <div key={tx.id} className="tabular">
+                            • {formatDisplayDate(tx.paymentDate)} —{' '}
+                            <strong>{formatCurrency(tx.amount, sym)}</strong>{' '}
+                            ({tx.paymentMode}
+                            {tx.referenceNo ? `, ${tx.referenceNo}` : ''})
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
               </div>
 
               <div

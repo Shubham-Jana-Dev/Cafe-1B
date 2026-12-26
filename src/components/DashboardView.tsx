@@ -8,6 +8,7 @@ import {
   Eye,
   FilePlus2,
   FileSpreadsheet,
+  Layers,
   PackageCheck,
   Wallet,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ interface DashboardViewProps {
   onPreviewBill: (bill: Bill) => void;
   onRecordPayment: (bill: Bill) => void;
   onNavigateTab: (tab: 'bills' | 'offices') => void;
+  onOpenBranchDueBill?: (officeId: string) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -45,6 +47,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onPreviewBill,
   onRecordPayment,
   onNavigateTab,
+  onOpenBranchDueBill,
 }) => {
   const [groupFilter, setGroupFilter] = useState<string>('all');
   const [branchPage, setBranchPage] = useState(1);
@@ -179,7 +182,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="kpi-card">
           <div className="kpi-top">
-            <span>Bulk Tiffins Billed</span>
+            <span>Bulk Lunches Billed</span>
             <div
               className="kpi-icon"
               style={{
@@ -288,7 +291,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <tr>
                   <th>Office / Branch</th>
                   <th className="text-right">Bills</th>
-                  <th className="text-right">Tiffins</th>
+                  <th className="text-right">Lunches</th>
                   <th className="text-right">Balance Due</th>
                   <th className="text-right">Quick Action</th>
                 </tr>
@@ -345,14 +348,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         {formatCurrency(due, currencySymbol)}
                       </td>
                       <td className="text-right">
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => onNewBill(office.id)}
-                        >
-                          <FilePlus2 size={14} />
-                          New Bill
-                        </button>
+                        <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }}>
+                          {due > 0 && onOpenBranchDueBill && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              title="Send combined due bill for all unpaid bills of this branch"
+                              onClick={() => onOpenBranchDueBill(office.id)}
+                            >
+                              <Layers size={14} />
+                              Due Bill
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => onNewBill(office.id)}
+                          >
+                            <FilePlus2 size={14} />
+                            New Bill
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -398,7 +414,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <div className="mobile-card-stat-val">{billCount}</div>
                     </div>
                     <div>
-                      <div className="mobile-card-stat-label">Tiffins</div>
+                      <div className="mobile-card-stat-label">Lunches</div>
                       <div className="mobile-card-stat-val">{tiffins}</div>
                     </div>
                     <div>
@@ -415,10 +431,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
 
                   <div className="mobile-card-actions">
+                    {due > 0 && onOpenBranchDueBill && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ color: 'var(--accent)', borderColor: 'var(--accent)' }}
+                        onClick={() => onOpenBranchDueBill(office.id)}
+                      >
+                        <Layers size={14} />
+                        Due Bill
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      style={{ width: '100%' }}
+                      style={{ flex: 1 }}
                       onClick={() => onNewBill(office.id)}
                     >
                       <FilePlus2 size={14} />
@@ -506,7 +533,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <div
                             style={{ fontSize: 11.5, color: 'var(--text-muted)' }}
                           >
-                            {t.totalTiffinCount} tiffins
+                            {t.totalTiffinCount} lunches
                           </div>
                         </td>
                         <td>
@@ -598,7 +625,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                     <div className="mobile-card-stats cols-2">
                       <div>
-                        <div className="mobile-card-stat-label">Tiffins</div>
+                        <div className="mobile-card-stat-label">Lunches</div>
                         <div className="mobile-card-stat-val">
                           {t.totalTiffinCount}
                         </div>

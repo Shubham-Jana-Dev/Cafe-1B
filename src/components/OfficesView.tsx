@@ -24,6 +24,7 @@ interface OfficesViewProps {
   onEditOffice: (office: CorporateOffice) => void;
   onDeleteOffice: (office: CorporateOffice) => Promise<void>;
   onNewBillForOffice: (officeId: string) => void;
+  onOpenBranchDueBill?: (officeId: string) => void;
 }
 
 export const OfficesView: React.FC<OfficesViewProps> = ({
@@ -36,6 +37,7 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
   onEditOffice,
   onDeleteOffice,
   onNewBillForOffice,
+  onOpenBranchDueBill,
 }) => {
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState<string>('all');
@@ -288,6 +290,17 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
                             alignItems: 'center',
                           }}
                         >
+                          {due > 0 && onOpenBranchDueBill && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              title="Send combined due bill for all unpaid bills of this branch"
+                              onClick={() => onOpenBranchDueBill(office.id)}
+                            >
+                              <Layers size={14} />
+                              Due Bill
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
@@ -402,6 +415,16 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
                   </div>
 
                   <div className="mobile-card-actions">
+                    {due > 0 && onOpenBranchDueBill && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ color: 'var(--accent)', borderColor: 'var(--accent)' }}
+                        onClick={() => onOpenBranchDueBill(office.id)}
+                      >
+                        <Layers size={14} /> Due Bill
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
@@ -452,7 +475,7 @@ export const OfficesView: React.FC<OfficesViewProps> = ({
           alignItems: 'center',
           gap: 10,
           padding: '12px 16px',
-          borderRadius: 10,
+          borderRadius: 0,
           background: 'var(--bg-surface)',
           border: '1px solid var(--border)',
           fontSize: 13,

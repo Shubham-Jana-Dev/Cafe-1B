@@ -1,0 +1,3 @@
+﻿id,billId,invoiceNumber,groupName,branchName,paymentDate,paymentType,paymentMode,referenceNo,amount,notes
+tx-f6c771cd,bill-5d28a07b,KOT-12-26-04,Kotak LFS Group,BANSDRONI,2026-12-20,part,UPI,,566.0,
+tx-6776fd4c,bill-lfs-corp-1,KOT-12-26-01,Kotak LFS Group,CORPORATE HOUSE,2026-12-20,part,Bank Transfer,,900.0,

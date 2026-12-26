@@ -57,8 +57,8 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
       setGroupId(defaultGrp?.id || '');
       setCompanyName(defaultGrp?.companyName || '');
       setName('');
-      setPrefix(defaultGrp?.prefix || '');
-      setPrefixTouched(Boolean(defaultGrp?.prefix));
+      setPrefix('');
+      setPrefixTouched(false);
       setFoodPrice(defaultGrp?.defaultFoodPrice ?? 85);
       setContactPerson('');
       setPhone('');
@@ -79,16 +79,12 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
     if (grp) {
       setCompanyName(grp.companyName);
       setFoodPrice(grp.defaultFoodPrice);
-      if (!office) {
-        setPrefix(grp.prefix);
-        setPrefixTouched(true);
-      }
     }
   };
 
   const handleNameChange = (val: string) => {
     setName(val);
-    if (!prefixTouched && !groupId) {
+    if (!prefixTouched) {
       setPrefix(val.trim() ? deriveOfficePrefix(val) : '');
     }
   };
@@ -101,9 +97,7 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
       return;
     }
     const selectedGrp = groups.find((g) => g.id === groupId);
-    const cleanPrefix = deriveOfficePrefix(
-      prefix || companyName || trimmedName
-    );
+    const cleanPrefix = deriveOfficePrefix(prefix || trimmedName);
     setSaving(true);
     try {
       const now = new Date().toISOString();
@@ -127,6 +121,10 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
         updatedAt: now,
       });
       onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to save branch.'
+      );
     } finally {
       setSaving(false);
     }
@@ -159,7 +157,7 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
                   color: 'var(--rose)',
                   border: '1px solid var(--rose-border)',
                   padding: '9px 12px',
-                  borderRadius: 8,
+                  borderRadius: 0,
                   fontSize: 13,
                   marginBottom: 14,
                 }}
@@ -241,7 +239,7 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
               </div>
 
               <div className="field">
-                <label>Typical Daily Tiffins</label>
+                <label>Typical Daily Lunches</label>
                 <input
                   className="input tabular"
                   type="number"

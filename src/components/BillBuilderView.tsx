@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -202,6 +202,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const initSessionRef = useRef<string | null>(null);
 
   const buildRatesMap = (opts: MealOption[], branchFoodPrice?: number) => {
     const map: Record<string, number> = {};
@@ -227,8 +228,39 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     }));
   };
 
-  // Initialize form on create or edit
+  // Initialize form on create or edit (preserve entered rows when adding a branch mid-bill)
   useEffect(() => {
+    const sessionKey = editingBill ? `edit:${editingBill.id}` : 'create';
+    if (
+      !editingBill &&
+      initSessionRef.current === 'create' &&
+      preselectedOfficeId
+    ) {
+      const newlySelected = offices.find((o) => o.id === preselectedOfficeId);
+      if (newlySelected) {
+        setGroupFilter(newlySelected.groupId || 'all');
+        setOfficeId(newlySelected.id);
+        setOfficePrefix(newlySelected.prefix);
+        if (newlySelected.foodPrice > 0) {
+          setMealRates((prev) => ({
+            ...prev,
+            'regular-meal': newlySelected.foodPrice,
+          }));
+        }
+        setSequenceCount(
+          getNextSequenceCount(
+            existingBills,
+            newlySelected.id,
+            newlySelected.prefix,
+            billMonth,
+            billYear
+          )
+        );
+      }
+      return;
+    }
+    initSessionRef.current = sessionKey;
+
     if (editingBill) {
       const editOffice = offices.find((o) => o.id === editingBill.officeId);
       setGroupFilter(editOffice?.groupId || 'all');
@@ -400,7 +432,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         const qty = Math.max(0, Number(row.quantities[opt.id]) || 0);
         if (qty > 0) {
           generated.push({
-            id: `li-${row.date}-${opt.id}`,
+            id: `li-${row.id}-${opt.id}`,
             mealOptionId: opt.id,
             label: opt.name,
             quantity: qty,
@@ -673,7 +705,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
       {
         id: `li-custom-${crypto.randomUUID().slice(0, 6)}`,
         mealOptionId: 'custom',
-        label: 'Extra Tiffin / Custom Item',
+        label: 'Extra Lunch / Custom Item',
         quantity: 14,
         unitPrice: mealOptions[0]?.defaultPrice ?? 85,
         deliveryDate: periodStart || todayIso,
@@ -729,7 +761,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     const nonEmptyItems = effectiveLineItems.filter((i) => i.quantity > 0);
     if (nonEmptyItems.length === 0 && !overrideTotalEnabled) {
       setError(
-        'Please enter a tiffin count for at least one date/meal option, or enable manual total override.'
+        'Please enter a lunch count for at least one date/meal option, or enable manual total override.'
       );
       return;
     }
@@ -752,10 +784,11 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     setSaving(true);
     try {
       const now = new Date().toISOString();
+      const billId = editingBill
+        ? editingBill.id
+        : `bill-${crypto.randomUUID().slice(0, 8)}`;
       const billToSave: Bill = {
-        id: editingBill
-          ? editingBill.id
-          : `bill-${crypto.randomUUID().slice(0, 8)}`,
+        id: billId,
         officeId: selectedOffice.id,
         groupNameSnapshot: selectedOffice.groupName || '',
         companyNameSnapshot: selectedOffice.companyName || selectedOffice.name,
@@ -769,9 +802,10 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         dueDate,
         periodStart: finalPeriodStart,
         periodEnd: finalPeriodEnd,
-        items: nonEmptyItems.map((i) => ({
+        items: nonEmptyItems.map((i, idx) => ({
           ...i,
-          label: i.label.trim() || 'Tiffin Item',
+          id: `li-${billId}-${idx}-${crypto.randomUUID().slice(0, 5)}`,
+          label: i.label.trim() || 'Lunch Item',
           quantity: Math.max(0, Number(i.quantity) || 0),
           unitPrice: Math.max(0, Number(i.unitPrice) || 0),
         })),
@@ -788,6 +822,12 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         updatedAt: now,
       };
       await onSaveBill(billToSave, openPreviewAfter);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to save bill. Make sure the Flask backend is running.'
+      );
     } finally {
       setSaving(false);
     }
@@ -804,7 +844,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
               color: 'var(--rose)',
               border: '1px solid var(--rose-border)',
               padding: '11px 14px',
-              borderRadius: 10,
+              borderRadius: 0,
               fontSize: 13.5,
               fontWeight: 500,
             }}
@@ -887,7 +927,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   alignItems: 'center',
                   gap: 8,
                   padding: '8px 12px',
-                  borderRadius: 8,
+                  borderRadius: 0,
                   background: 'var(--amber-soft)',
                   border: '1px solid var(--amber-border)',
                   color: '#92400e',
@@ -949,7 +989,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                       color: 'var(--text-secondary)',
                       background: 'var(--bg-subtle)',
                       border: '1px solid var(--border)',
-                      borderRadius: 8,
+                      borderRadius: 0,
                       padding: '7px 10px',
                     }}
                   >
@@ -986,13 +1026,23 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                       className="input mono"
                       maxLength={3}
                       value={officePrefix}
-                      onChange={(e) =>
-                        setOfficePrefix(
-                          e.target.value
-                            .replace(/[^a-zA-Z0-9]/g, '')
-                            .toUpperCase()
-                        )
-                      }
+                      onChange={(e) => {
+                        const cleanPrefix = e.target.value
+                          .replace(/[^a-zA-Z0-9]/g, '')
+                          .toUpperCase();
+                        setOfficePrefix(cleanPrefix);
+                        if (!editingBill && cleanPrefix.length === 3 && selectedOffice) {
+                          setSequenceCount(
+                            getNextSequenceCount(
+                              existingBills,
+                              selectedOffice.id,
+                              cleanPrefix,
+                              billMonth,
+                              billYear
+                            )
+                          );
+                        }
+                      }}
                     />
                   </div>
                   <div className="field">
@@ -1157,7 +1207,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         <div className="card">
           <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <h2>2. Tiffin Deliveries &amp; Prices</h2>
+              <h2>2. Lunch Deliveries &amp; Prices</h2>
               <span className="badge badge-draft tabular">
                 {entryMode === 'weekly'
                   ? `${weeklyRows.length} date(s)`
@@ -1170,7 +1220,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 style={{
                   display: 'inline-flex',
                   padding: 3,
-                  borderRadius: 8,
+                  borderRadius: 0,
                   background: 'var(--bg-subtle)',
                   border: '1px solid var(--border)',
                 }}
@@ -1209,7 +1259,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 style={{
                   background: 'var(--bg-subtle)',
                   border: '1px solid var(--border)',
-                  borderRadius: 10,
+                  borderRadius: 0,
                   padding: '12px 14px',
                 }}
               >
@@ -1312,7 +1362,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 className="table-wrap desktop-only-table"
                 style={{
                   border: '1px solid var(--border)',
-                  borderRadius: 10,
+                  borderRadius: 0,
                 }}
               >
                 <table className="data-table">
@@ -1409,6 +1459,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                                   className="input tabular"
                                   type="number"
                                   min={0}
+                                  placeholder="0"
                                   style={{
                                     width: 82,
                                     marginLeft: 'auto',
@@ -1416,7 +1467,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                                     padding: '6px 8px',
                                     fontWeight: 700,
                                   }}
-                                  value={row.quantities[opt.id] ?? 0}
+                                  value={row.quantities[opt.id] || ''}
                                   onChange={(e) =>
                                     updateWeeklyCellQty(
                                       row.id,
@@ -1506,7 +1557,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                       color: 'var(--text-muted)',
                       fontSize: 13,
                       border: '1px dashed var(--border-strong)',
-                      borderRadius: 10,
+                      borderRadius: 0,
                     }}
                   >
                     No dates added yet. Tap &ldquo;Add Date&rdquo; or &ldquo;Fill Period Dates&rdquo; above.
@@ -1575,8 +1626,9 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                                   className="input tabular"
                                   type="number"
                                   min={0}
+                                  placeholder="0"
                                   style={{ fontWeight: 700, padding: '6px 8px' }}
-                                  value={row.quantities[opt.id] ?? 0}
+                                  value={row.quantities[opt.id] || ''}
                                   onChange={(e) =>
                                     updateWeeklyCellQty(
                                       row.id,
@@ -1820,7 +1872,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                             marginBottom: 4,
                           }}
                         >
-                          Tiffin Count
+                          Lunch Count
                         </div>
                         <div className="stepper">
                           <button
@@ -1836,7 +1888,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                           <input
                             type="number"
                             min={0}
-                            value={item.quantity}
+                            placeholder="0"
+                            value={item.quantity || ''}
                             onChange={(e) =>
                               updateSummaryItem(item.id, {
                                 quantity: Math.max(
@@ -2027,7 +2080,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
         <div className="card-header">
           <h2>3. Total Amount &amp; Dues Summary</h2>
           <span className="badge badge-draft tabular" style={{ fontSize: 12 }}>
-            {totals.totalTiffinCount} Tiffins
+            {totals.totalTiffinCount} Lunches
           </span>
         </div>
 
@@ -2039,7 +2092,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
             style={{
               background: 'var(--bg-subtle)',
               border: '1px solid var(--border)',
-              borderRadius: 10,
+              borderRadius: 0,
               padding: 14,
               display: 'flex',
               flexDirection: 'column',
@@ -2068,7 +2121,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   className="input tabular"
                   type="number"
                   min={0}
-                  value={deliveryCharge}
+                  placeholder="0"
+                  value={deliveryCharge || ''}
                   onChange={(e) =>
                     setDeliveryCharge(Math.max(0, Number(e.target.value) || 0))
                   }
@@ -2080,7 +2134,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   className="input tabular"
                   type="number"
                   min={0}
-                  value={discountAmount}
+                  placeholder="0"
+                  value={discountAmount || ''}
                   onChange={(e) =>
                     setDiscountAmount(Math.max(0, Number(e.target.value) || 0))
                   }
@@ -2094,7 +2149,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   min={0}
                   max={100}
                   step="any"
-                  value={taxPercent}
+                  placeholder="0"
+                  value={taxPercent || ''}
                   onChange={(e) =>
                     setTaxPercent(Math.max(0, Number(e.target.value) || 0))
                   }
@@ -2127,7 +2183,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 overrideTotalEnabled ? 'var(--accent-border)' : 'var(--border)'
               }`,
               background: overrideTotalEnabled ? 'var(--accent-soft)' : '#fff',
-              borderRadius: 10,
+              borderRadius: 0,
               padding: 12,
             }}
           >
@@ -2220,7 +2276,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                   type="number"
                   min={0}
                   step="any"
-                  value={amountPaid}
+                  placeholder="0"
+                  value={amountPaid || ''}
                   onChange={(e) => {
                     const val = Math.max(0, Number(e.target.value) || 0);
                     setAmountPaid(val);
@@ -2228,6 +2285,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                       setStatus('paid');
                     } else if (val > 0) {
                       setStatus('partial');
+                    } else if (status === 'paid' || status === 'partial') {
+                      setStatus('sent');
                     }
                   }}
                 />
@@ -2251,7 +2310,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
             <textarea
               className="textarea"
               rows={2}
-              placeholder="e.g. Weekly corporate lunch tiffins, send dues reminder to HR..."
+              placeholder="e.g. Weekly corporate lunch deliveries, send dues reminder to HR..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
@@ -2262,7 +2321,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
             style={{
               background: '#0f172a',
               color: '#fff',
-              borderRadius: 12,
+              borderRadius: 0,
               padding: 16,
               display: 'flex',
               flexDirection: 'column',

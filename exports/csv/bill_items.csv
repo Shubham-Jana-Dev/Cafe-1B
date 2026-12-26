@@ -1,0 +1,22 @@
+﻿id,billId,invoiceNumber,branchName,deliveryDate,label,quantity,unitPrice,lineAmount
+bill-5d28a07b-0-b4d989,bill-5d28a07b,KOT-12-26-04,BANSDRONI,2026-12-14,Regular Meal,12,85.0,1020.0
+bill-5d28a07b-1-f3190b,bill-5d28a07b,KOT-12-26-04,BANSDRONI,2026-12-15,Special Meal,1,140.0,140.0
+bill-5d28a07b-2-548285,bill-5d28a07b,KOT-12-26-04,BANSDRONI,2026-12-16,Regular Meal,23,85.0,1955.0
+bill-5d28a07b-3-7aaf99,bill-5d28a07b,KOT-12-26-04,BANSDRONI,2026-12-17,Regular Meal,5,85.0,425.0
+li-2026-12-14-regular-meal,bill-ea2aa3ae,KOT-12-26-03,BANSDRONI,2026-12-14,Regular Meal,7,120.0,840.0
+li-2026-12-15-regular-meal,bill-ea2aa3ae,KOT-12-26-03,BANSDRONI,2026-12-15,Regular Meal,14,120.0,1680.0
+li-tied-1,bill-tied-behala-1,KOT-12-26-02,BEHALA,2026-12-14,Regular Meal,16,100.0,1600.0
+li-tied-2,bill-tied-behala-1,KOT-12-26-02,BEHALA,2026-12-14,Snacks,14,50.0,700.0
+li-tied-3,bill-tied-behala-1,KOT-12-26-02,BEHALA,2026-12-15,Regular Meal,18,100.0,1800.0
+li-tied-4,bill-tied-behala-1,KOT-12-26-02,BEHALA,2026-12-16,Regular Meal,20,100.0,2000.0
+li-tied-5,bill-tied-behala-1,KOT-12-26-02,BEHALA,2026-12-16,Special Meal,4,140.0,560.0
+li-tied-6,bill-tied-behala-1,KOT-12-26-02,BEHALA,2026-12-17,Regular Meal,17,100.0,1700.0
+li-tied-7,bill-tied-behala-1,KOT-12-26-02,BEHALA,2026-12-18,Regular Meal,22,100.0,2200.0
+li-tied-8,bill-tied-behala-1,KOT-12-26-02,BEHALA,2026-12-18,Snacks,15,50.0,750.0
+li-2026-12-08-regular-meal,bill-lfs-corp-1,KOT-12-26-01,CORPORATE HOUSE,2026-12-08,Regular Meal,13,85.0,1105.0
+li-2026-12-09-regular-meal,bill-lfs-corp-1,KOT-12-26-01,CORPORATE HOUSE,2026-12-09,Regular Meal,10,85.0,850.0
+li-2026-12-10-regular-meal,bill-lfs-corp-1,KOT-12-26-01,CORPORATE HOUSE,2026-12-10,Regular Meal,9,85.0,765.0
+li-2026-12-11-regular-meal,bill-lfs-corp-1,KOT-12-26-01,CORPORATE HOUSE,2026-12-11,Regular Meal,10,85.0,850.0
+li-2026-12-12-regular-meal,bill-lfs-corp-1,KOT-12-26-01,CORPORATE HOUSE,2026-12-12,Regular Meal,12,85.0,1020.0
+li-2026-12-12-special-meal,bill-lfs-corp-1,KOT-12-26-01,CORPORATE HOUSE,2026-12-12,Special Meal,6,140.0,840.0
+li-2026-12-12-snacks,bill-lfs-corp-1,KOT-12-26-01,CORPORATE HOUSE,2026-12-12,Snacks,2,50.0,100.0

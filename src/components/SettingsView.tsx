@@ -14,6 +14,7 @@ import {
   MealOption,
 } from '../types/pos';
 import { exportDatabaseBackup } from '../api/posApi';
+import { getLocalTodayIso } from '../utils/invoice';
 import cafeStampImg from '../assets/cafe-1b-stamp.png';
 import proprietorSigImg from '../assets/proprietor-signature.png';
 
@@ -102,7 +103,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `cafe-1b-pos-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `cafe-1b-pos-backup-${getLocalTodayIso()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -114,7 +115,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="card-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Utensils size={17} color="var(--accent)" />
-            <h2>Meal Options & Default Tiffin Pricing</h2>
+            <h2>Meal Options & Default Lunch Pricing</h2>
           </div>
           <button
             type="button"
@@ -277,7 +278,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             style={{
               background: 'var(--bg-subtle)',
               border: '1px solid var(--border)',
-              borderRadius: 10,
+              borderRadius: 0,
               padding: 14,
             }}
           >
@@ -288,7 +289,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 marginBottom: 10,
               }}
             >
-              Add Another Meal / Tiffin Option (Optional)
+              Add Another Meal / Lunch Option (Optional)
             </div>
             <div className="form-grid-4">
               <div className="field">
@@ -527,7 +528,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   gap: 16,
                   flexWrap: 'wrap',
                   padding: '14px 16px',
-                  borderRadius: 10,
+                  borderRadius: 0,
                   border: '1px solid var(--border)',
                   background: 'var(--bg-subtle)',
                 }}
@@ -537,7 +538,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     style={{
                       background: '#fff',
                       border: '1px dashed var(--border-strong)',
-                      borderRadius: 8,
+                      borderRadius: 0,
                       padding: '8px 14px',
                     }}
                   >
@@ -640,7 +641,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
         >
           <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>
-            All groups, branches, tiffin prices, and bills are stored in{' '}
+            All groups, branches, lunch prices, and bills are stored in{' '}
             <strong>MySQL</strong> (<code className="mono">cafe_1b_pos</code>)
             via the <strong>Flask</strong> REST API.
           </div>

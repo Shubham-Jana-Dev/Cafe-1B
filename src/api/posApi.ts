@@ -5,6 +5,7 @@ import {
   CorporateOffice,
   MealOption,
   OfficeGroup,
+  PaymentTransaction,
 } from '../types/pos';
 
 const API_BASE =
@@ -16,6 +17,7 @@ export interface PosDatabaseSnapshot {
   offices: CorporateOffice[];
   mealOptions: MealOption[];
   bills: Bill[];
+  transactions: PaymentTransaction[];
   settings: BusinessSettings;
 }
 
@@ -98,6 +100,42 @@ export async function updateBillPayment(
 
 export async function removeBill(billId: string): Promise<void> {
   await apiRequest(`/api/bills/${encodeURIComponent(billId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export interface RecordTransactionResponse {
+  transaction: PaymentTransaction;
+  billId: string;
+  amountPaid: number;
+  status: BillStatus;
+  updatedAt: string;
+}
+
+export async function recordPaymentTransaction(
+  tx: PaymentTransaction,
+  overrideBillPaid?: number,
+  overrideBillStatus?: BillStatus
+): Promise<RecordTransactionResponse> {
+  return apiRequest<RecordTransactionResponse>('/api/transactions', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...tx,
+      ...(overrideBillPaid !== undefined ? { overrideBillPaid } : {}),
+      ...(overrideBillStatus !== undefined ? { overrideBillStatus } : {}),
+    }),
+  });
+}
+
+export async function removeTransaction(txId: string): Promise<{
+  deleted: string;
+  billUpdated: {
+    billId: string;
+    amountPaid: number;
+    status: BillStatus;
+  } | null;
+}> {
+  return apiRequest(`/api/transactions/${encodeURIComponent(txId)}`, {
     method: 'DELETE',
   });
 }

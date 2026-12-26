@@ -93,6 +93,28 @@ CREATE TABLE IF NOT EXISTS bill_items (
     ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS payment_transactions (
+  id VARCHAR(64) PRIMARY KEY,
+  bill_id VARCHAR(64) NOT NULL,
+  office_id VARCHAR(64) NOT NULL DEFAULT '',
+  invoice_number VARCHAR(64) NOT NULL,
+  group_name VARCHAR(150) NOT NULL DEFAULT '',
+  office_name VARCHAR(200) NOT NULL DEFAULT '',
+  amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  payment_date VARCHAR(20) NOT NULL,
+  payment_mode VARCHAR(40) NOT NULL DEFAULT 'UPI',
+  reference_no VARCHAR(120) NOT NULL DEFAULT '',
+  payment_type VARCHAR(20) NOT NULL DEFAULT 'part',
+  notes TEXT,
+  created_at VARCHAR(40) NOT NULL,
+  INDEX idx_tx_bill_id (bill_id),
+  INDEX idx_tx_payment_date (payment_date),
+  CONSTRAINT fk_tx_bill
+    FOREIGN KEY (bill_id) REFERENCES bills(id)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS business_settings (
   id VARCHAR(32) PRIMARY KEY,
   business_name VARCHAR(200) NOT NULL,

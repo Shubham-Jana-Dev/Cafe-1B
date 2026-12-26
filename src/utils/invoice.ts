@@ -32,7 +32,7 @@ export function formatInvoiceNumber(
  */
 export function getNextSequenceCount(
   bills: Bill[],
-  officeId: string,
+  _officeId: string,
   prefix: string,
   month: number,
   year: number,
@@ -42,7 +42,7 @@ export function getNextSequenceCount(
   const matching = bills.filter(
     (b) =>
       b.id !== excludeBillId &&
-      (b.officeId === officeId || b.officePrefix.toUpperCase() === cleanPrefix) &&
+      b.officePrefix.toUpperCase() === cleanPrefix &&
       b.billMonth === month &&
       b.billYear === year
   );

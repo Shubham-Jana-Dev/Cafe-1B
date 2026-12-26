@@ -55,6 +55,32 @@ export interface BillLineItem {
 
 export type BillStatus = 'draft' | 'sent' | 'partial' | 'paid' | 'overdue';
 
+export type PaymentMode =
+  | 'UPI'
+  | 'Bank Transfer'
+  | 'Cash'
+  | 'Cheque'
+  | 'Card'
+  | 'Adjustment';
+
+export type PaymentType = 'part' | 'full' | 'advance' | 'adjustment';
+
+export interface PaymentTransaction {
+  id: string;
+  billId: string;
+  officeId: string;
+  invoiceNumber: string;
+  groupName: string;
+  officeName: string;
+  amount: number;
+  paymentDate: string; // YYYY-MM-DD
+  paymentMode: PaymentMode;
+  referenceNo: string;
+  paymentType: PaymentType;
+  notes: string;
+  createdAt: string;
+}
+
 export interface Bill {
   id: string;
   officeId: string;

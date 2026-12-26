@@ -1,5 +1,10 @@
 import * as XLSX from 'xlsx';
-import type { Bill, BusinessSettings, CorporateOffice } from '../types/pos';
+import type {
+  Bill,
+  BusinessSettings,
+  CorporateOffice,
+  PaymentTransaction,
+} from '../types/pos';
 import {
   calculateBillTotals,
   formatDisplayDate,
@@ -70,7 +75,7 @@ export function exportBillsReportExcel(params: {
     'Period To',
     'Issue Date',
     'Due Date',
-    'Total Tiffins',
+    'Total Lunches',
     'Subtotal',
     'Delivery',
     'Discount',
@@ -189,7 +194,7 @@ export function exportBillsReportExcel(params: {
     'Branch',
     'Food Rate',
     'Bills Count',
-    'Total Tiffins',
+    'Total Lunches',
     'Total Billed',
     'Total Paid',
     'Balance Due',
@@ -268,7 +273,7 @@ export function exportBranchesExcel(params: {
     'Phone',
     'Email',
     'Bills Count',
-    'Total Tiffins',
+    'Total Lunches',
     'Total Billed',
     'Total Paid',
     'Pending Dues',
@@ -335,7 +340,7 @@ export function exportSingleInvoiceExcel(params: {
   const wb = XLSX.utils.book_new();
 
   const sortedItems = [...bill.items]
-    .filter((i) => i.quantity > 0 || i.unitPrice > 0)
+    .filter((i) => i.quantity > 0)
     .sort((a, b) =>
       (a.deliveryDate || '').localeCompare(b.deliveryDate || '')
     );
@@ -366,7 +371,7 @@ export function exportSingleInvoiceExcel(params: {
     ],
     ['ADDRESS:', office?.address || ''],
     [],
-    ['SL NO', 'DATE', 'TIFFIN / MEAL OPTION', 'COUNT (QTY)', 'RATE', 'AMOUNT'],
+    ['SL NO', 'DATE', 'LUNCH / MEAL OPTION', 'COUNT (QTY)', 'RATE', 'AMOUNT'],
     ...sortedItems.map((item, idx) => [
       idx + 1,
       item.deliveryDate ? formatDisplayDate(item.deliveryDate) : '—',
@@ -376,7 +381,7 @@ export function exportSingleInvoiceExcel(params: {
       item.quantity * item.unitPrice,
     ]),
     [],
-    ['', '', '', 'Total Tiffins:', t.totalTiffinCount, ''],
+    ['', '', '', 'Total Lunches:', t.totalTiffinCount, ''],
     ['', '', '', '', 'Items Subtotal:', t.subtotal],
     ...(bill.deliveryCharge > 0
       ? [['', '', '', '', 'Delivery Charge:', bill.deliveryCharge]]
@@ -398,4 +403,214 @@ export function exportSingleInvoiceExcel(params: {
 
   appendSheetFromAoa(wb, bill.invoiceNumber, aoa);
   XLSX.writeFile(wb, `${bill.invoiceNumber}.xlsx`);
+}
+
+const TX_TYPE_LABEL: Record<string, string> = {
+  part: 'Part Payment',
+  full: 'Full Settlement',
+  advance: 'Advance',
+  adjustment: 'Adjustment',
+};
+
+export function exportTransactionsExcel(params: {
+  transactions: PaymentTransaction[];
+  fileNamePrefix?: string;
+}): void {
+  const { transactions, fileNamePrefix = 'Cafe-1B-Transactions' } = params;
+  const wb = XLSX.utils.book_new();
+
+  const header = [
+    'SL NO',
+    'Payment Date',
+    'Invoice No',
+    'Group',
+    'Branch',
+    'Payment Type',
+    'Payment Mode',
+    'Reference / UTR',
+    'Amount Received',
+    'Notes',
+  ];
+
+  let totalReceived = 0;
+  const modeTotals = new Map<string, { count: number; amount: number }>();
+
+  const rows = transactions.map((tx, idx) => {
+    totalReceived += tx.amount;
+    const prev = modeTotals.get(tx.paymentMode) || { count: 0, amount: 0 };
+    modeTotals.set(tx.paymentMode, {
+      count: prev.count + 1,
+      amount: prev.amount + tx.amount,
+    });
+
+    return [
+      idx + 1,
+      formatDisplayDate(tx.paymentDate),
+      tx.invoiceNumber,
+      tx.groupName,
+      tx.officeName,
+      TX_TYPE_LABEL[tx.paymentType] || tx.paymentType,
+      tx.paymentMode,
+      tx.referenceNo,
+      tx.amount,
+      tx.notes,
+    ];
+  });
+
+  appendSheetFromAoa(wb, 'Transactions', [
+    header,
+    ...rows,
+    [
+      '',
+      'TOTAL',
+      `${transactions.length} payment(s)`,
+      '',
+      '',
+      '',
+      '',
+      '',
+      totalReceived,
+      '',
+    ],
+  ]);
+
+  const modeRows = Array.from(modeTotals.entries()).map(([mode, stats]) => [
+    mode,
+    stats.count,
+    stats.amount,
+  ]);
+  appendSheetFromAoa(wb, 'Mode Summary', [
+    ['Payment Mode', 'Transactions Count', 'Total Received'],
+    ...modeRows,
+    ['TOTAL', transactions.length, totalReceived],
+  ]);
+
+  XLSX.writeFile(wb, `${fileNamePrefix}-${getLocalTodayIso()}.xlsx`);
+}
+
+export function exportCombinedDueExcel(params: {
+  bills: Bill[];
+  offices: CorporateOffice[];
+  settings: BusinessSettings;
+  statementRef: string;
+}): void {
+  const { bills, offices, settings, statementRef } = params;
+  const officeMap = new Map(offices.map((o) => [o.id, o]));
+  const wb = XLSX.utils.book_new();
+
+  let totalLunches = 0;
+  let totalBilled = 0;
+  let totalPaid = 0;
+  let totalDue = 0;
+
+  const billRows = bills.map((bill, idx) => {
+    const t = calculateBillTotals(bill);
+    totalLunches += t.totalTiffinCount;
+    totalBilled += t.finalTotal;
+    totalPaid += bill.amountPaid;
+    totalDue += t.balanceDue;
+
+    return [
+      idx + 1,
+      bill.invoiceNumber,
+      bill.officeNameSnapshot,
+      `${formatDisplayDate(bill.periodStart)} to ${formatDisplayDate(bill.periodEnd)}`,
+      formatDisplayDate(bill.dueDate),
+      t.totalTiffinCount,
+      t.finalTotal,
+      bill.amountPaid,
+      t.balanceDue,
+      STATUS_LABEL[bill.status] || bill.status,
+    ];
+  });
+
+  const uniqueOffices = Array.from(new Set(bills.map((b) => b.officeId)));
+  const singleOffice =
+    uniqueOffices.length === 1 ? officeMap.get(uniqueOffices[0]) : undefined;
+
+  const summaryAoa: (string | number | null | undefined)[][] = [
+    [settings.businessName, '', '', '', 'CONSOLIDATED DUE REF:', statementRef],
+    [settings.address, '', '', '', 'STATEMENT DATE:', formatDisplayDate(getLocalTodayIso())],
+    [settings.phone, '', '', '', 'BILLS INCLUDED:', bills.length],
+    [],
+    [
+      "PARTY'S NAME:",
+      singleOffice?.companyName ||
+        bills[0]?.companyNameSnapshot ||
+        'Corporate Client',
+    ],
+    [
+      'BRANCH:',
+      singleOffice
+        ? `${singleOffice.name}${singleOffice.groupName ? ` (${singleOffice.groupName})` : ''}`
+        : Array.from(new Set(bills.map((b) => b.officeNameSnapshot))).join(', '),
+    ],
+    ['ADDRESS:', singleOffice?.address || ''],
+    [],
+    [
+      'SL NO',
+      'INVOICE NO',
+      'BRANCH',
+      'DELIVERY PERIOD',
+      'DUE DATE',
+      'LUNCHES',
+      'BILL TOTAL',
+      'PAID',
+      'BALANCE DUE',
+      'STATUS',
+    ],
+    ...billRows,
+    [
+      '',
+      'TOTAL',
+      `${bills.length} bill(s)`,
+      '',
+      '',
+      totalLunches,
+      totalBilled,
+      totalPaid,
+      totalDue,
+      '',
+    ],
+    [],
+    ['Total Due In Words:', numberToIndianWords(totalDue)],
+    ['UPI ID:', settings.upiId || ''],
+  ];
+
+  appendSheetFromAoa(wb, 'Combined Due Bill', summaryAoa);
+
+  // Sheet 2: Itemized Date Breakdown across all included bills
+  const itemRows: (string | number)[][] = [];
+  for (const bill of bills) {
+    const sorted = [...bill.items]
+      .filter((i) => i.quantity > 0)
+      .sort((a, b) =>
+        (a.deliveryDate || '').localeCompare(b.deliveryDate || '')
+      );
+    for (const item of sorted) {
+      itemRows.push([
+        bill.invoiceNumber,
+        bill.officeNameSnapshot,
+        item.deliveryDate ? formatDisplayDate(item.deliveryDate) : '—',
+        item.label,
+        item.quantity,
+        item.unitPrice,
+        item.quantity * item.unitPrice,
+      ]);
+    }
+  }
+  appendSheetFromAoa(wb, 'Itemized Deliveries', [
+    [
+      'Invoice No',
+      'Branch',
+      'Date',
+      'Lunch / Meal Option',
+      'Count (Qty)',
+      'Rate',
+      'Amount',
+    ],
+    ...itemRows,
+  ]);
+
+  XLSX.writeFile(wb, `${statementRef}-${getLocalTodayIso()}.xlsx`);
 }
