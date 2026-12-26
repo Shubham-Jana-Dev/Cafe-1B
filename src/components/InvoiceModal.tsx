@@ -273,22 +273,10 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
               <div style={{ textAlign: 'right' }}>
                 <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.08em',
-                    color: '#ea580c',
-                  }}
-                >
-                  Corporate Lunch Dues Invoice
-                </div>
-                <div
                   className="mono"
                   style={{
                     fontSize: 22,
                     fontWeight: 800,
-                    marginTop: 4,
                     color: '#0f172a',
                   }}
                 >

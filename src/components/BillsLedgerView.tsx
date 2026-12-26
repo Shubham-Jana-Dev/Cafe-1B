@@ -2,14 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
+  Download,
   Edit3,
   Eye,
   FilePlus2,
   FileSpreadsheet,
   Layers,
   Search,
+  ShieldCheck,
   Trash2,
   Wallet,
+  X,
 } from 'lucide-react';
 import { Bill, BillStatus, BusinessSettings, CorporateOffice } from '../types/pos';
 import {
@@ -49,6 +52,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | BillStatus>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [proofBill, setProofBill] = useState<Bill | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
 
@@ -79,6 +83,8 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
         bill.officeNameSnapshot.toLowerCase().includes(q) ||
         (bill.groupNameSnapshot || '').toLowerCase().includes(q) ||
         (bill.companyNameSnapshot || '').toLowerCase().includes(q) ||
+        (bill.orderedByName || '').toLowerCase().includes(q) ||
+        (bill.orderedByMobile || '').toLowerCase().includes(q) ||
         bill.notes.toLowerCase().includes(q)
       );
     });
@@ -467,6 +473,12 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
                         {bill.groupNameSnapshot ? `${bill.groupNameSnapshot} • ` : ''}
                         <span className="mono">{bill.officePrefix}</span>
                       </div>
+                      {(bill.orderedByName || bill.orderedByMobile) && (
+                        <div style={{ fontSize: 11.5, color: '#047857', marginTop: 2 }}>
+                          Order: {bill.orderedByName || 'Customer'}
+                          {bill.orderedByMobile ? ` (${bill.orderedByMobile})` : ''}
+                        </div>
+                      )}
                     </td>
                     <td>
                       <div style={{ fontWeight: 600 }} className="tabular">
@@ -519,6 +531,19 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
                           justifyContent: 'flex-end',
                         }}
                       >
+                        {(bill.orderProofImageDataUrl ||
+                          bill.orderedByName ||
+                          bill.orderedByMobile) && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-icon"
+                            title="View Internal Order Proof (Hidden from Bill)"
+                            style={{ color: '#0284c7' }}
+                            onClick={() => setProofBill(bill)}
+                          >
+                            <ShieldCheck size={15} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-ghost btn-icon"
@@ -676,6 +701,12 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
                   {bill.amountPaid > 0 && (
                     <> • Paid {formatCurrency(bill.amountPaid, sym)}</>
                   )}
+                  {(bill.orderedByName || bill.orderedByMobile) && (
+                    <div style={{ color: '#047857', marginTop: 2 }}>
+                      Ordered by: {bill.orderedByName || 'Customer'}
+                      {bill.orderedByMobile ? ` • ${bill.orderedByMobile}` : ''}
+                    </div>
+                  )}
                 </div>
 
                 <div className="mobile-card-actions">
@@ -687,6 +718,18 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
                   >
                     <Eye size={14} /> View / Print
                   </button>
+                  {(bill.orderProofImageDataUrl ||
+                    bill.orderedByName ||
+                    bill.orderedByMobile) && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ color: '#0284c7' }}
+                      onClick={() => setProofBill(bill)}
+                    >
+                      <ShieldCheck size={14} /> Proof
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -741,6 +784,133 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
         pageSizeOptions={[8, 15, 30]}
         itemLabel="bills"
       />
+
+      {/* Internal Order Proof Verification Modal (Never printed on customer bill) */}
+      {proofBill && (
+        <div className="modal-backdrop" onClick={() => setProofBill(null)}>
+          <div
+            className="modal-card"
+            style={{ maxWidth: 640 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <ShieldCheck size={18} color="var(--emerald)" />
+                <h3>Order Proof — {proofBill.invoiceNumber}</h3>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon"
+                onClick={() => setProofBill(null)}
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div
+              className="modal-body"
+              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              <div
+                style={{
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border)',
+                  padding: 12,
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                  gap: 10,
+                  fontSize: 13,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                    Branch / Office
+                  </div>
+                  <div style={{ fontWeight: 700, marginTop: 2 }}>
+                    {proofBill.officeNameSnapshot}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                    Customer Name
+                  </div>
+                  <div style={{ fontWeight: 700, marginTop: 2 }}>
+                    {proofBill.orderedByName || '—'}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                    Mobile Number
+                  </div>
+                  <div className="mono" style={{ fontWeight: 700, marginTop: 2 }}>
+                    {proofBill.orderedByMobile || '—'}
+                  </div>
+                </div>
+              </div>
+
+              {proofBill.orderProofImageDataUrl ? (
+                <div
+                  style={{
+                    border: '1px solid var(--border)',
+                    background: '#f8fafc',
+                    padding: 10,
+                    textAlign: 'center',
+                  }}
+                >
+                  <img
+                    src={proofBill.orderProofImageDataUrl}
+                    alt={`Order proof for ${proofBill.invoiceNumber}`}
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: 420,
+                      objectFit: 'contain',
+                      display: 'block',
+                      margin: '0 auto',
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  style={{
+                    border: '1px dashed var(--border-strong)',
+                    padding: 24,
+                    textAlign: 'center',
+                    color: 'var(--text-muted)',
+                    fontSize: 13,
+                  }}
+                >
+                  No screenshot attached — customer name &amp; mobile recorded above.
+                </div>
+              )}
+
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Internal record only — this proof image is never shown on printed or PDF bills.
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              {proofBill.orderProofImageDataUrl && (
+                <a
+                  href={proofBill.orderProofImageDataUrl}
+                  download={`${proofBill.invoiceNumber}-order-proof.jpg`}
+                  className="btn btn-secondary"
+                >
+                  <Download size={15} />
+                  Download Proof Image
+                </a>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setProofBill(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

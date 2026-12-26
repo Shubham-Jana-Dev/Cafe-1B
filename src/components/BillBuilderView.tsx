@@ -5,11 +5,15 @@ import {
   CalendarDays,
   CopyPlus,
   Eye,
+  ImagePlus,
   Plus,
   RotateCcw,
   Save,
+  ShieldCheck,
   Sparkles,
   Trash2,
+  Upload,
+  X,
 } from 'lucide-react';
 import {
   Bill,
@@ -42,10 +46,26 @@ interface BillBuilderViewProps {
   preselectedOfficeId: string | null;
   defaultPaymentTermsDays: number;
   currencySymbol: string;
-  onSaveBill: (bill: Bill, openPreviewAfter: boolean) => Promise<void>;
+  onSaveBills: (bills: Bill[], openPreviewAfter: boolean) => Promise<void>;
   onCancelEdit: () => void;
   onOpenNewOfficeModal: () => void;
   onUpdateMealOptionPrice: (mealOptionId: string, newPrice: number) => Promise<void>;
+}
+
+type BillCategoryKey = 'regular' | 'special' | 'snacks';
+
+const BILL_CATEGORY_LABEL: Record<BillCategoryKey, string> = {
+  regular: 'Regular Meal',
+  special: 'Special Meal',
+  snacks: 'Snacks',
+};
+
+function classifyMealCategory(item: BillLineItem): BillCategoryKey {
+  const id = (item.mealOptionId || '').toLowerCase();
+  const label = (item.label || '').toLowerCase();
+  if (id === 'special-meal' || label.includes('special')) return 'special';
+  if (id === 'snacks' || label.includes('snack')) return 'snacks';
+  return 'regular';
 }
 
 type EntryMode = 'weekly' | 'summary';
@@ -57,6 +77,40 @@ interface WeeklyDateRow {
 }
 
 const BULK_PRESETS = [0, 14, 15, 20, 25, 30];
+
+function compressProofImage(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.onload = () => {
+      const rawUrl = String(reader.result || '');
+      const img = new Image();
+      img.onerror = () => resolve(rawUrl);
+      img.onload = () => {
+        const maxWidth = 1400;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(rawUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          resolve(canvas.toDataURL('image/jpeg', 0.84));
+        } catch {
+          resolve(rawUrl);
+        }
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 function getWeekdayShort(isoDate: string): string {
   const dt = new Date(isoDate + 'T00:00:00');
@@ -146,7 +200,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
   preselectedOfficeId,
   defaultPaymentTermsDays,
   currencySymbol,
-  onSaveBill,
+  onSaveBills,
   onCancelEdit,
   onOpenNewOfficeModal,
   onUpdateMealOptionPrice,
@@ -162,6 +216,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
 
   const [entryMode, setEntryMode] = useState<EntryMode>('weekly');
   const [skipSundays, setSkipSundays] = useState(true);
+  const [splitByCategory, setSplitByCategory] = useState(true);
   const [groupFilter, setGroupFilter] = useState<string>('all');
 
   const [officeId, setOfficeId] = useState<string>('');
@@ -200,6 +255,10 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
   const [amountPaid, setAmountPaid] = useState<number>(0);
   const [status, setStatus] = useState<BillStatus>('sent');
   const [notes, setNotes] = useState<string>('');
+  const [orderedByName, setOrderedByName] = useState<string>('');
+  const [orderedByMobile, setOrderedByMobile] = useState<string>('');
+  const [orderProofImageDataUrl, setOrderProofImageDataUrl] = useState<string | null>(null);
+  const proofFileInputRef = useRef<HTMLInputElement | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const initSessionRef = useRef<string | null>(null);
@@ -318,6 +377,9 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
       setAmountPaid(editingBill.amountPaid);
       setStatus(editingBill.status);
       setNotes(editingBill.notes);
+      setOrderedByName(editingBill.orderedByName || '');
+      setOrderedByMobile(editingBill.orderedByMobile || '');
+      setOrderProofImageDataUrl(editingBill.orderProofImageDataUrl || null);
       setError('');
       return;
     }
@@ -348,6 +410,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     }
 
     setEntryMode('weekly');
+    setSplitByCategory(true);
     setBillMonth(currentMonth);
     setBillYear(currentYear);
     setCustomInvoiceOverride(false);
@@ -373,6 +436,9 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     setAmountPaid(0);
     setStatus('sent');
     setNotes('');
+    setOrderedByName('');
+    setOrderedByMobile('');
+    setOrderProofImageDataUrl(null);
     setError('');
   }, [editingBill, preselectedOfficeId]);
 
@@ -448,22 +514,193 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     return [...generated, ...extraCustomItems];
   }, [entryMode, summaryItems, weeklyRows, activeOptions, mealRates, extraCustomItems]);
 
-  const totals = useMemo(() => {
-    return calculateBillTotals({
-      items: effectiveLineItems,
-      deliveryCharge,
-      discountAmount,
-      taxPercent,
-      manualTotalOverride: overrideTotalEnabled ? manualTotalValue : null,
-      amountPaid,
+  // Plan 1 or multiple separate bills (splitting Regular Meal, Special Meal, and Snacks)
+  const plannedBills = useMemo(() => {
+    const nonEmpty = effectiveLineItems.filter((i) => i.quantity > 0);
+    const basePrefix = deriveOfficePrefix(
+      officePrefix || selectedOffice?.prefix || 'OFC'
+    );
+    const baseSeq = Math.max(1, Number(sequenceCount) || 1);
+
+    type BucketDraft = {
+      category: BillCategoryKey;
+      categoryLabel: string;
+      items: BillLineItem[];
+    };
+
+    let buckets: BucketDraft[] = [];
+    if (editingBill || !splitByCategory) {
+      buckets = [
+        {
+          category: 'regular',
+          categoryLabel: 'Combined Bill',
+          items: nonEmpty,
+        },
+      ];
+    } else {
+      const grouped: Record<BillCategoryKey, BillLineItem[]> = {
+        regular: [],
+        special: [],
+        snacks: [],
+      };
+      for (const item of nonEmpty) {
+        grouped[classifyMealCategory(item)].push(item);
+      }
+      (['regular', 'special', 'snacks'] as BillCategoryKey[]).forEach((cat) => {
+        if (grouped[cat].length > 0) {
+          buckets.push({
+            category: cat,
+            categoryLabel: BILL_CATEGORY_LABEL[cat],
+            items: grouped[cat],
+          });
+        }
+      });
+      if (buckets.length === 0) {
+        buckets = [
+          {
+            category: 'regular',
+            categoryLabel: BILL_CATEGORY_LABEL.regular,
+            items: [],
+          },
+        ];
+      }
+    }
+
+    const isSplitMulti = buckets.length > 1;
+    let remainingPaid = Math.max(0, Number(amountPaid) || 0);
+
+    return buckets.map((bucket, idx) => {
+      const seq = baseSeq + idx;
+      const invNum =
+        idx === 0 && customInvoiceOverride && manualInvoiceNumber.trim()
+          ? manualInvoiceNumber.trim().toUpperCase()
+          : formatInvoiceNumber(basePrefix, billMonth, billYear, seq);
+
+      const activeDates = bucket.items
+        .map((i) => i.deliveryDate)
+        .filter((d): d is string => Boolean(d))
+        .sort();
+      const bPeriodStart =
+        activeDates.length > 0 ? activeDates[0] : periodStart;
+      const bPeriodEnd =
+        activeDates.length > 0
+          ? activeDates[activeDates.length - 1]
+          : periodEnd;
+
+      const bDelivery = idx === 0 ? Math.max(0, Number(deliveryCharge) || 0) : 0;
+      const bDiscount = idx === 0 ? Math.max(0, Number(discountAmount) || 0) : 0;
+      const bTax = Math.max(0, Number(taxPercent) || 0);
+      const bOverride =
+        !isSplitMulti && overrideTotalEnabled
+          ? Math.max(0, Number(manualTotalValue) || 0)
+          : null;
+
+      const prePaidTotals = calculateBillTotals({
+        items: bucket.items,
+        deliveryCharge: bDelivery,
+        discountAmount: bDiscount,
+        taxPercent: bTax,
+        manualTotalOverride: bOverride,
+        amountPaid: 0,
+      });
+
+      let bPaid = 0;
+      let bStatus: BillStatus = status;
+      if (status === 'paid') {
+        bPaid = prePaidTotals.finalTotal;
+        bStatus = 'paid';
+      } else if (isSplitMulti) {
+        bPaid = Math.min(prePaidTotals.finalTotal, remainingPaid);
+        remainingPaid = Math.max(0, remainingPaid - bPaid);
+        if (bPaid >= prePaidTotals.finalTotal && prePaidTotals.finalTotal > 0) {
+          bStatus = 'paid';
+        } else if (bPaid > 0) {
+          bStatus = 'partial';
+        }
+      } else {
+        bPaid = remainingPaid;
+      }
+
+      const finalTotals = calculateBillTotals({
+        items: bucket.items,
+        deliveryCharge: bDelivery,
+        discountAmount: bDiscount,
+        taxPercent: bTax,
+        manualTotalOverride: bOverride,
+        amountPaid: bPaid,
+      });
+
+      const trimmedNote = notes.trim();
+      let bNotes = trimmedNote;
+      if (!editingBill && bucket.category !== 'regular') {
+        const tag = `${bucket.categoryLabel} bill`;
+        if (!trimmedNote) {
+          bNotes = tag;
+        } else if (
+          !trimmedNote.toLowerCase().includes(bucket.categoryLabel.toLowerCase())
+        ) {
+          bNotes = `${trimmedNote} — ${tag}`;
+        }
+      }
+
+      return {
+        ...bucket,
+        sequenceCount: seq,
+        invoiceNumber: invNum,
+        periodStart: bPeriodStart,
+        periodEnd: bPeriodEnd,
+        deliveryCharge: bDelivery,
+        discountAmount: bDiscount,
+        taxPercent: bTax,
+        manualTotalOverride: bOverride,
+        amountPaid: bPaid,
+        status: bStatus,
+        notes: bNotes,
+        totals: finalTotals,
+      };
     });
   }, [
     effectiveLineItems,
+    editingBill,
+    splitByCategory,
+    officePrefix,
+    selectedOffice,
+    sequenceCount,
+    customInvoiceOverride,
+    manualInvoiceNumber,
+    billMonth,
+    billYear,
+    periodStart,
+    periodEnd,
     deliveryCharge,
     discountAmount,
     taxPercent,
     overrideTotalEnabled,
     manualTotalValue,
+    amountPaid,
+    status,
+    notes,
+  ]);
+
+  const totals = useMemo(() => {
+    const first = plannedBills[0];
+    if (plannedBills.length === 1 && first) {
+      return first.totals;
+    }
+    return calculateBillTotals({
+      items: effectiveLineItems,
+      deliveryCharge,
+      discountAmount,
+      taxPercent,
+      manualTotalOverride: null,
+      amountPaid,
+    });
+  }, [
+    plannedBills,
+    effectiveLineItems,
+    deliveryCharge,
+    discountAmount,
+    taxPercent,
     amountPaid,
   ]);
 
@@ -752,6 +989,41 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     setSummaryItems((prev) => prev.filter((item) => item.id !== itemId));
   };
 
+  const handleProofFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressProofImage(file);
+      setOrderProofImageDataUrl(compressed);
+    } catch {
+      setError('Could not load selected proof image.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleProofPaste = async (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        const blob = item.getAsFile();
+        if (blob) {
+          e.preventDefault();
+          try {
+            const compressed = await compressProofImage(blob);
+            setOrderProofImageDataUrl(compressed);
+          } catch {
+            setError('Could not paste screenshot image.');
+          }
+          break;
+        }
+      }
+    }
+  };
+
   const handleSave = async (openPreviewAfter: boolean) => {
     if (!selectedOffice) {
       setError('Please select or add a Corporate Office first.');
@@ -766,62 +1038,55 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
       return;
     }
 
-    // Derive periodStart / periodEnd cleanly from dated items if in weekly mode
-    let finalPeriodStart = periodStart;
-    let finalPeriodEnd = periodEnd;
-    if (entryMode === 'weekly') {
-      const activeDates = nonEmptyItems
-        .map((i) => i.deliveryDate)
-        .filter((d): d is string => Boolean(d))
-        .sort();
-      if (activeDates.length > 0) {
-        finalPeriodStart = activeDates[0];
-        finalPeriodEnd = activeDates[activeDates.length - 1];
-      }
-    }
-
     setError('');
     setSaving(true);
     try {
       const now = new Date().toISOString();
-      const billId = editingBill
-        ? editingBill.id
-        : `bill-${crypto.randomUUID().slice(0, 8)}`;
-      const billToSave: Bill = {
-        id: billId,
-        officeId: selectedOffice.id,
-        groupNameSnapshot: selectedOffice.groupName || '',
-        companyNameSnapshot: selectedOffice.companyName || selectedOffice.name,
-        officeNameSnapshot: selectedOffice.name,
-        officePrefix: deriveOfficePrefix(officePrefix || selectedOffice.prefix),
-        billMonth,
-        billYear,
-        sequenceCount: Math.max(1, Number(sequenceCount) || 1),
-        invoiceNumber: computedInvoiceNumber,
-        issueDate,
-        dueDate,
-        periodStart: finalPeriodStart,
-        periodEnd: finalPeriodEnd,
-        items: nonEmptyItems.map((i, idx) => ({
-          ...i,
-          id: `li-${billId}-${idx}-${crypto.randomUUID().slice(0, 5)}`,
-          label: i.label.trim() || 'Lunch Item',
-          quantity: Math.max(0, Number(i.quantity) || 0),
-          unitPrice: Math.max(0, Number(i.unitPrice) || 0),
-        })),
-        deliveryCharge: Math.max(0, Number(deliveryCharge) || 0),
-        discountAmount: Math.max(0, Number(discountAmount) || 0),
-        taxPercent: Math.max(0, Number(taxPercent) || 0),
-        manualTotalOverride: overrideTotalEnabled
-          ? Math.max(0, Number(manualTotalValue) || 0)
-          : null,
-        amountPaid: Math.max(0, Number(amountPaid) || 0),
-        status,
-        notes: notes.trim(),
-        createdAt: editingBill ? editingBill.createdAt : now,
-        updatedAt: now,
-      };
-      await onSaveBill(billToSave, openPreviewAfter);
+      const basePrefix = deriveOfficePrefix(officePrefix || selectedOffice.prefix);
+
+      const billsToSave: Bill[] = plannedBills.map((planned) => {
+        const billId = editingBill
+          ? editingBill.id
+          : `bill-${crypto.randomUUID().slice(0, 8)}`;
+
+        return {
+          id: billId,
+          officeId: selectedOffice.id,
+          groupNameSnapshot: selectedOffice.groupName || '',
+          companyNameSnapshot: selectedOffice.companyName || selectedOffice.name,
+          officeNameSnapshot: selectedOffice.name,
+          officePrefix: basePrefix,
+          billMonth,
+          billYear,
+          sequenceCount: planned.sequenceCount,
+          invoiceNumber: planned.invoiceNumber,
+          issueDate,
+          dueDate,
+          periodStart: planned.periodStart,
+          periodEnd: planned.periodEnd,
+          items: planned.items.map((i, idx) => ({
+            ...i,
+            id: `li-${billId}-${idx}-${crypto.randomUUID().slice(0, 5)}`,
+            label: i.label.trim() || 'Lunch Item',
+            quantity: Math.max(0, Number(i.quantity) || 0),
+            unitPrice: Math.max(0, Number(i.unitPrice) || 0),
+          })),
+          deliveryCharge: planned.deliveryCharge,
+          discountAmount: planned.discountAmount,
+          taxPercent: planned.taxPercent,
+          manualTotalOverride: planned.manualTotalOverride,
+          amountPaid: planned.amountPaid,
+          status: planned.status,
+          notes: planned.notes,
+          orderedByName: orderedByName.trim(),
+          orderedByMobile: orderedByMobile.trim(),
+          orderProofImageDataUrl: orderProofImageDataUrl || null,
+          createdAt: editingBill ? editingBill.createdAt : now,
+          updatedAt: now,
+        };
+      });
+
+      await onSaveBills(billsToSave, openPreviewAfter);
     } catch (err) {
       setError(
         err instanceof Error
@@ -2073,12 +2338,179 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* 3. Customer Order Proof (Internal Only - Not Shown on Bill) */}
+        <div className="card" onPaste={handleProofPaste}>
+          <div className="card-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ShieldCheck size={17} color="var(--emerald)" />
+              <h2>3. Customer Order Proof</h2>
+            </div>
+            <span
+              className="badge badge-draft"
+              style={{ fontSize: 11.5 }}
+              title="Saved internally in database; never shown on printed/PDF bills"
+            >
+              Internal Only • Hidden from Bill
+            </span>
+          </div>
+
+          <div
+            className="card-body"
+            style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+          >
+            <div className="form-grid">
+              <div className="field">
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <label style={{ marginBottom: 0 }}>Customer / Ordered By Name</label>
+                  {(selectedOffice?.contactPerson || selectedOffice?.phone) && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ padding: '1px 6px', fontSize: 11.5, color: 'var(--accent)' }}
+                      onClick={() => {
+                        if (selectedOffice.contactPerson) {
+                          setOrderedByName(selectedOffice.contactPerson);
+                        }
+                        if (selectedOffice.phone) {
+                          setOrderedByMobile(selectedOffice.phone);
+                        }
+                      }}
+                    >
+                      Use Branch Contact
+                    </button>
+                  )}
+                </div>
+                <input
+                  className="input"
+                  placeholder="e.g. Rahul Sharma / HR Desk"
+                  value={orderedByName}
+                  onChange={(e) => setOrderedByName(e.target.value)}
+                />
+              </div>
+
+              <div className="field">
+                <label>Customer Mobile Number</label>
+                <input
+                  className="input mono"
+                  type="tel"
+                  placeholder="e.g. 9830012345"
+                  value={orderedByMobile}
+                  onChange={(e) => setOrderedByMobile(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div>
+              <input
+                ref={proofFileInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={handleProofFileChange}
+              />
+
+              {orderProofImageDataUrl ? (
+                <div
+                  style={{
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--bg-subtle)',
+                    padding: 12,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 14,
+                    flexWrap: 'wrap',
+                    borderRadius: 0,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <img
+                      src={orderProofImageDataUrl}
+                      alt="Order confirmation screenshot"
+                      style={{
+                        width: 72,
+                        height: 72,
+                        objectFit: 'cover',
+                        border: '1px solid var(--border-strong)',
+                        background: '#fff',
+                      }}
+                    />
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--emerald)' }}>
+                        Order Screenshot Attached
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                        Saved with this bill in MySQL (never printed on customer invoice).
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => proofFileInputRef.current?.click()}
+                    >
+                      <Upload size={14} /> Replace
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger-ghost btn-sm"
+                      onClick={() => setOrderProofImageDataUrl(null)}
+                    >
+                      <X size={14} /> Remove
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  tabIndex={0}
+                  onClick={() => proofFileInputRef.current?.click()}
+                  style={{
+                    border: '1px dashed var(--border-strong)',
+                    background: 'var(--bg-subtle)',
+                    padding: '16px 14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                    cursor: 'pointer',
+                    borderRadius: 0,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <ImagePlus size={20} color="var(--accent)" />
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                        Attach Order Screenshot / Photo (WhatsApp, Call, Message)
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                        Click to upload an image, or press <kbd>Ctrl+V</kbd> here to paste a screenshot. Not shown on the bill.
+                      </div>
+                    </div>
+                  </div>
+                  <span className="btn btn-secondary btn-sm">
+                    <Upload size={14} /> Choose Image
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* RIGHT COLUMN: Bill Total, Manual Price Override, Dues & Save */}
       <div className="card builder-summary-sticky">
         <div className="card-header">
-          <h2>3. Total Amount &amp; Dues Summary</h2>
+          <h2>4. Total Amount &amp; Dues Summary</h2>
           <span className="badge badge-draft tabular" style={{ fontSize: 12 }}>
             {totals.totalTiffinCount} Lunches
           </span>
@@ -2176,17 +2608,113 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
             </div>
           </div>
 
+          {/* Split Special Meal & Snacks Toggle (Create Mode) */}
+          {!editingBill && (
+            <div
+              style={{
+                border: `1px solid ${splitByCategory ? '#fdba74' : 'var(--border)'}`,
+                background: splitByCategory ? '#fff7ed' : '#fff',
+                borderRadius: 0,
+                padding: 12,
+              }}
+            >
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 8,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={splitByCategory}
+                  onChange={(e) => setSplitByCategory(e.target.checked)}
+                  style={{ marginTop: 2 }}
+                />
+                <span>
+                  Separate bills for Special Meal &amp; Snacks
+                  <span
+                    style={{
+                      display: 'block',
+                      fontSize: 11.5,
+                      fontWeight: 400,
+                      color: 'var(--text-secondary)',
+                      marginTop: 2,
+                    }}
+                  >
+                    Generates separate invoice numbers for Regular Meal, Special Meal, and Snacks.
+                  </span>
+                </span>
+              </label>
+
+              {plannedBills.length > 1 && (
+                <div
+                  style={{
+                    marginTop: 10,
+                    paddingTop: 10,
+                    borderTop: '1px dashed #fdba74',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      color: '#9a3412',
+                    }}
+                  >
+                    {plannedBills.length} Separate Bills to Generate:
+                  </div>
+                  {plannedBills.map((pb) => (
+                    <div
+                      key={pb.invoiceNumber}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 12.5,
+                        background: '#ffffff',
+                        border: '1px solid #fed7aa',
+                        padding: '6px 8px',
+                      }}
+                    >
+                      <div>
+                        <span className="mono" style={{ fontWeight: 700, color: 'var(--accent)' }}>
+                          {pb.invoiceNumber}
+                        </span>
+                        <span style={{ color: 'var(--text-secondary)', marginLeft: 6 }}>
+                          {pb.categoryLabel} ({pb.totals.totalTiffinCount})
+                        </span>
+                      </div>
+                      <strong className="tabular">
+                        {formatCurrency(pb.totals.finalTotal, currencySymbol)}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Update Price for Total Amount (Manual Override) */}
-          <div
-            style={{
-              border: `1px solid ${
-                overrideTotalEnabled ? 'var(--accent-border)' : 'var(--border)'
-              }`,
-              background: overrideTotalEnabled ? 'var(--accent-soft)' : '#fff',
-              borderRadius: 0,
-              padding: 12,
-            }}
-          >
+          {plannedBills.length === 1 && (
+            <div
+              style={{
+                border: `1px solid ${
+                  overrideTotalEnabled ? 'var(--accent-border)' : 'var(--border)'
+                }`,
+                background: overrideTotalEnabled ? 'var(--accent-soft)' : '#fff',
+                borderRadius: 0,
+                padding: 12,
+              }}
+            >
             <div
               style={{
                 display: 'flex',
@@ -2250,6 +2778,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* Payment & Dues Status */}
           <div className="form-grid">
@@ -2377,6 +2906,10 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 ? 'Saving...'
                 : editingBill
                 ? 'Update Bill & Preview Invoice'
+                : plannedBills.length > 1
+                ? `Generate ${plannedBills.length} Separate Bills & Preview`
+                : plannedBills[0]?.category !== 'regular'
+                ? `Generate ${plannedBills[0].categoryLabel} Bill & Preview`
                 : 'Generate Weekly Bill & Preview'}
             </button>
 
@@ -2389,7 +2922,11 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                 onClick={() => handleSave(false)}
               >
                 <Save size={15} />
-                {editingBill ? 'Save Changes' : 'Save Bill'}
+                {editingBill
+                  ? 'Save Changes'
+                  : plannedBills.length > 1
+                  ? `Save ${plannedBills.length} Bills`
+                  : 'Save Bill'}
               </button>
               {editingBill && (
                 <button

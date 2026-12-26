@@ -52,6 +52,28 @@ def ensure_database_and_tables() -> None:
         with conn.cursor() as cur:
             for stmt in statements:
                 cur.execute(stmt)
+            # Safe forward-migration for existing installations
+            cur.execute(
+                """
+                SELECT COLUMN_NAME
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'bills'
+                """,
+                (Config.MYSQL_DATABASE,),
+            )
+            existing_cols = {row["COLUMN_NAME"] for row in cur.fetchall()}
+            if "ordered_by_name" not in existing_cols:
+                cur.execute(
+                    "ALTER TABLE bills ADD COLUMN ordered_by_name VARCHAR(255) NOT NULL DEFAULT ''"
+                )
+            if "ordered_by_mobile" not in existing_cols:
+                cur.execute(
+                    "ALTER TABLE bills ADD COLUMN ordered_by_mobile VARCHAR(60) NOT NULL DEFAULT ''"
+                )
+            if "order_proof_image" not in existing_cols:
+                cur.execute(
+                    "ALTER TABLE bills ADD COLUMN order_proof_image LONGTEXT NULL"
+                )
         conn.commit()
     finally:
         conn.close()
@@ -220,8 +242,9 @@ def _upsert_bill(cur: DictCursor, bill: dict[str, Any]) -> None:
           sequence_count, invoice_number, issue_date, due_date,
           period_start, period_end, delivery_charge, discount_amount,
           tax_percent, manual_total_override, amount_paid, status, notes,
+          ordered_by_name, ordered_by_mobile, order_proof_image,
           created_at, updated_at
-        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON DUPLICATE KEY UPDATE
           office_id = VALUES(office_id),
           group_name_snapshot = VALUES(group_name_snapshot),
@@ -243,6 +266,9 @@ def _upsert_bill(cur: DictCursor, bill: dict[str, Any]) -> None:
           amount_paid = VALUES(amount_paid),
           status = VALUES(status),
           notes = VALUES(notes),
+          ordered_by_name = VALUES(ordered_by_name),
+          ordered_by_mobile = VALUES(ordered_by_mobile),
+          order_proof_image = VALUES(order_proof_image),
           updated_at = VALUES(updated_at)
         """,
         (
@@ -271,6 +297,9 @@ def _upsert_bill(cur: DictCursor, bill: dict[str, Any]) -> None:
             float(bill.get("amountPaid", 0)),
             bill.get("status", "sent"),
             bill.get("notes", ""),
+            bill.get("orderedByName", "") or "",
+            bill.get("orderedByMobile", "") or "",
+            bill.get("orderProofImageDataUrl") or None,
             bill["createdAt"],
             bill["updatedAt"],
         ),
@@ -642,6 +671,9 @@ def fetch_snapshot() -> dict[str, Any]:
                         "amountPaid": float(br["amount_paid"] or 0),
                         "status": br["status"],
                         "notes": br["notes"] or "",
+                        "orderedByName": br.get("ordered_by_name") or "",
+                        "orderedByMobile": br.get("ordered_by_mobile") or "",
+                        "orderProofImageDataUrl": br.get("order_proof_image"),
                         "createdAt": br["created_at"],
                         "updatedAt": br["updated_at"],
                     }

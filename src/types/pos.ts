@@ -104,6 +104,9 @@ export interface Bill {
   amountPaid: number;
   status: BillStatus;
   notes: string;
+  orderedByName?: string;
+  orderedByMobile?: string;
+  orderProofImageDataUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 }

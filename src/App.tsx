@@ -149,23 +149,31 @@ export function App() {
     setActiveTab('builder');
   };
 
-  const handleSaveBill = async (bill: Bill, openPreviewAfter: boolean) => {
-    await saveBill(bill);
+  const handleSaveBills = async (billsToSave: Bill[], openPreviewAfter: boolean) => {
+    for (const bill of billsToSave) {
+      await saveBill(bill);
+    }
+    const savedIds = new Set(billsToSave.map((b) => b.id));
     setBills((prev) => {
-      const exists = prev.some((b) => b.id === bill.id);
-      const next = exists
-        ? prev.map((b) => (b.id === bill.id ? bill : b))
-        : [bill, ...prev];
-      return next.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const remaining = prev.filter((b) => !savedIds.has(b.id));
+      return [...billsToSave, ...remaining].sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      );
     });
-    showToast(
-      editingBill
-        ? `Updated bill ${bill.invoiceNumber}`
-        : `Generated bill ${bill.invoiceNumber}`
-    );
+    if (editingBill) {
+      showToast(`Updated bill ${billsToSave[0].invoiceNumber}`);
+    } else if (billsToSave.length > 1) {
+      showToast(
+        `Generated ${billsToSave.length} separate bills: ${billsToSave
+          .map((b) => b.invoiceNumber)
+          .join(', ')}`
+      );
+    } else {
+      showToast(`Generated bill ${billsToSave[0].invoiceNumber}`);
+    }
     setEditingBill(null);
-    if (openPreviewAfter) {
-      setPreviewBill(bill);
+    if (openPreviewAfter && billsToSave.length > 0) {
+      setPreviewBill(billsToSave[0]);
       setActiveTab('bills');
     } else {
       setActiveTab('bills');
@@ -604,7 +612,7 @@ export function App() {
               preselectedOfficeId={builderOfficeId}
               defaultPaymentTermsDays={settings.defaultPaymentTermsDays}
               currencySymbol={settings.currencySymbol}
-              onSaveBill={handleSaveBill}
+              onSaveBills={handleSaveBills}
               onCancelEdit={() => {
                 setEditingBill(null);
                 setActiveTab('bills');
