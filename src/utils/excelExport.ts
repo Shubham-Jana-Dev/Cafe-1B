@@ -493,13 +493,15 @@ export function exportCombinedDueExcel(params: {
   offices: CorporateOffice[];
   settings: BusinessSettings;
   statementRef: string;
+  applyTds?: boolean;
 }): void {
-  const { bills, offices, settings, statementRef } = params;
+  const { bills, offices, settings, statementRef, applyTds = true } = params;
   const officeMap = new Map(offices.map((o) => [o.id, o]));
   const wb = XLSX.utils.book_new();
 
   let totalLunches = 0;
   let totalBilled = 0;
+  let tdsBase = 0;
   let totalPaid = 0;
   let totalDue = 0;
 
@@ -507,6 +509,7 @@ export function exportCombinedDueExcel(params: {
     const t = calculateBillTotals(bill);
     totalLunches += t.totalTiffinCount;
     totalBilled += t.finalTotal;
+    tdsBase += Math.max(0, t.finalTotal - t.taxAmount);
     totalPaid += bill.amountPaid;
     totalDue += t.balanceDue;
 
@@ -523,6 +526,9 @@ export function exportCombinedDueExcel(params: {
       STATUS_LABEL[bill.status] || bill.status,
     ];
   });
+
+  const tdsAmount = applyTds ? Math.round(tdsBase * 0.01) : 0;
+  const netDueAfterTds = Math.max(0, totalDue - tdsAmount);
 
   const uniqueOffices = Array.from(new Set(bills.map((b) => b.officeId)));
   const singleOffice =
@@ -572,8 +578,25 @@ export function exportCombinedDueExcel(params: {
       totalDue,
       '',
     ],
+    ...(applyTds
+      ? [
+          ['', '', '', '', '', '', '', 'Less: 1% TDS', -tdsAmount, ''],
+          [
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            'Net Balance Due (After 1% TDS)',
+            netDueAfterTds,
+            '',
+          ],
+        ]
+      : []),
     [],
-    ['Total Due In Words:', numberToIndianWords(totalDue)],
+    ['Total Due In Words:', numberToIndianWords(netDueAfterTds)],
     ['UPI ID:', settings.upiId || ''],
   ];
 

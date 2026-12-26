@@ -36,6 +36,7 @@ export const CombinedDueModal: React.FC<CombinedDueModalProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [showItemized, setShowItemized] = useState(false);
+  const [applyTds, setApplyTds] = useState(true);
   const [showStamp, setShowStamp] = useState(
     settings.showStampOnBills !== false
   );
@@ -45,6 +46,7 @@ export const CombinedDueModal: React.FC<CombinedDueModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    setApplyTds(true);
     setShowStamp(settings.showStampOnBills !== false);
     setShowSignature(settings.showSignatureOnBills !== false);
     setCopied(false);
@@ -104,12 +106,16 @@ export const CombinedDueModal: React.FC<CombinedDueModalProps> = ({
       const t = calculateBillTotals(bill);
       acc.lunches += t.totalTiffinCount;
       acc.billed += t.finalTotal;
+      acc.tdsBase += Math.max(0, t.finalTotal - t.taxAmount);
       acc.paid += bill.amountPaid;
       acc.due += t.balanceDue;
       return acc;
     },
-    { lunches: 0, billed: 0, paid: 0, due: 0 }
+    { lunches: 0, billed: 0, tdsBase: 0, paid: 0, due: 0 }
   );
+
+  const tdsAmount = applyTds ? Math.round(summary.tdsBase * 0.01) : 0;
+  const netDueAfterTds = Math.max(0, summary.due - tdsAmount);
 
   const allDates = sortedBills
     .flatMap((b) => [b.periodStart, b.periodEnd])
@@ -157,7 +163,10 @@ export const CombinedDueModal: React.FC<CombinedDueModalProps> = ({
       summary.paid > 0
         ? `Total Paid: ${formatCurrency(summary.paid, sym)}`
         : '',
-      `*Net Consolidated Balance Due: ${formatCurrency(summary.due, sym)}*`,
+      applyTds
+        ? `Less 1% TDS (on ${formatCurrency(summary.tdsBase, sym)}): -${formatCurrency(tdsAmount, sym)}`
+        : '',
+      `*Net Consolidated Balance Due${applyTds ? ' (After 1% TDS)' : ''}: ${formatCurrency(netDueAfterTds, sym)}*`,
       settings.upiId ? `\nPay via UPI: ${settings.upiId}` : '',
       settings.bankDetails ? `Bank: ${settings.bankDetails}` : '',
       `\nThank you! — ${settings.businessName}`,
@@ -186,6 +195,24 @@ export const CombinedDueModal: React.FC<CombinedDueModalProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={applyTds}
+                onChange={(e) => setApplyTds(e.target.checked)}
+              />
+              Less 1% TDS
+            </label>
             <label
               style={{
                 display: 'inline-flex',
@@ -258,6 +285,7 @@ export const CombinedDueModal: React.FC<CombinedDueModalProps> = ({
                   offices,
                   settings,
                   statementRef,
+                  applyTds,
                 })
               }
             >
@@ -564,15 +592,30 @@ export const CombinedDueModal: React.FC<CombinedDueModalProps> = ({
                   -{formatCurrency(summary.paid, sym)}
                 </span>
               </div>
+              {applyTds && (
+                <div className="invoice-totals-row" style={{ color: '#b45309' }}>
+                  <span>
+                    Less: 1% TDS{' '}
+                    <span style={{ fontSize: 11.5, color: '#64748b' }}>
+                      (on {formatCurrency(summary.tdsBase, sym)})
+                    </span>
+                  </span>
+                  <span className="tabular">
+                    -{formatCurrency(tdsAmount, sym)}
+                  </span>
+                </div>
+              )}
               <div
                 className="invoice-totals-row invoice-totals-grand"
                 style={{
-                  color: summary.due > 0 ? '#e11d48' : '#059669',
+                  color: netDueAfterTds > 0 ? '#e11d48' : '#059669',
                 }}
               >
-                <span>Net Consolidated Balance Due</span>
+                <span>
+                  Net Consolidated Balance Due{applyTds ? ' (After 1% TDS)' : ''}
+                </span>
                 <span className="tabular">
-                  {formatCurrency(summary.due, sym)}
+                  {formatCurrency(netDueAfterTds, sym)}
                 </span>
               </div>
             </div>
@@ -593,7 +636,7 @@ export const CombinedDueModal: React.FC<CombinedDueModalProps> = ({
                 Total Due ({sym} - In Words):{' '}
               </span>
               <strong style={{ letterSpacing: '0.01em' }}>
-                {numberToIndianWords(summary.due)}
+                {numberToIndianWords(netDueAfterTds)}
               </strong>
             </div>
 
