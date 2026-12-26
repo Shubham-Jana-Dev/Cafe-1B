@@ -22,7 +22,6 @@ import {
 } from '../utils/invoice';
 import { exportSingleInvoiceExcel } from '../utils/excelExport';
 import { StatusBadge } from './StatusBadge';
-import { CafeLogo } from './CafeLogo';
 import cafeStampImg from '../assets/cafe-1b-stamp.png';
 import proprietorSigImg from '../assets/proprietor-signature.png';
 
@@ -221,18 +220,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               }}
             />
             <div className="invoice-sheet-header">
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
-                <div
-                  style={{
-                    background: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: 0,
-                    padding: '6px 8px',
-                    flexShrink: 0,
-                  }}
-                >
-                  <CafeLogo height={54} />
-                </div>
+              <div>
                 <div>
                   <div
                     style={{
