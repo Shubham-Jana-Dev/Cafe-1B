@@ -66,7 +66,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   const totals = calculateBillTotals(bill);
   const sym = settings.currencySymbol || '₹';
   const activeItems = [...bill.items]
-    .filter((item) => item.quantity > 0 || item.unitPrice > 0)
+    .filter((item) => item.quantity > 0)
     .sort((a, b) =>
       (a.deliveryDate || '').localeCompare(b.deliveryDate || '')
     );
@@ -313,15 +313,16 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   }}
                 >
                   <div>
-                    Issue Date: <strong>{bill.issueDate}</strong>
+                    Issue Date: <strong>{formatDisplayDate(bill.issueDate)}</strong>
                   </div>
                   <div>
-                    Due Date: <strong>{bill.dueDate}</strong>
+                    Due Date: <strong>{formatDisplayDate(bill.dueDate)}</strong>
                   </div>
                   <div>
                     Period:{' '}
                     <strong>
-                      {bill.periodStart} to {bill.periodEnd}
+                      {formatDisplayDate(bill.periodStart)} to{' '}
+                      {formatDisplayDate(bill.periodEnd)}
                     </strong>
                   </div>
                 </div>
@@ -432,35 +433,52 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {activeItems.map((item, idx) => (
-                    <tr key={item.id}>
-                      <td className="tabular">{idx + 1}</td>
-                      {hasAnyDeliveryDate && (
-                        <td className="tabular" style={{ whiteSpace: 'nowrap', color: '#334155', fontWeight: 500 }}>
-                          {item.deliveryDate
-                            ? formatDisplayDate(item.deliveryDate)
-                            : '—'}
-                        </td>
-                      )}
+                  {activeItems.length === 0 ? (
+                    <tr>
+                      <td className="tabular">1</td>
+                      {hasAnyDeliveryDate && <td>—</td>}
                       <td>
-                        <div style={{ fontWeight: 600 }}>{item.label}</div>
-                        {item.notes && (
-                          <div style={{ fontSize: 12, color: '#64748b' }}>
-                            {item.notes}
-                          </div>
-                        )}
+                        <div style={{ fontWeight: 600 }}>
+                          Consolidated / Adjusted Corporate Tiffin Bill
+                        </div>
                       </td>
-                      <td className="text-right tabular" style={{ fontWeight: 600 }}>
-                        {item.quantity}
-                      </td>
-                      <td className="text-right tabular">
-                        {formatCurrency(item.unitPrice, sym)}
-                      </td>
+                      <td className="text-right tabular">—</td>
+                      <td className="text-right tabular">—</td>
                       <td className="text-right tabular" style={{ fontWeight: 700 }}>
-                        {formatCurrency(item.quantity * item.unitPrice, sym)}
+                        {formatCurrency(totals.finalTotal, sym)}
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    activeItems.map((item, idx) => (
+                      <tr key={item.id}>
+                        <td className="tabular">{idx + 1}</td>
+                        {hasAnyDeliveryDate && (
+                          <td className="tabular" style={{ whiteSpace: 'nowrap', color: '#334155', fontWeight: 500 }}>
+                            {item.deliveryDate
+                              ? formatDisplayDate(item.deliveryDate)
+                              : '—'}
+                          </td>
+                        )}
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{item.label}</div>
+                          {item.notes && (
+                            <div style={{ fontSize: 12, color: '#64748b' }}>
+                              {item.notes}
+                            </div>
+                          )}
+                        </td>
+                        <td className="text-right tabular" style={{ fontWeight: 600 }}>
+                          {item.quantity}
+                        </td>
+                        <td className="text-right tabular">
+                          {formatCurrency(item.unitPrice, sym)}
+                        </td>
+                        <td className="text-right tabular" style={{ fontWeight: 700 }}>
+                          {formatCurrency(item.quantity * item.unitPrice, sym)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

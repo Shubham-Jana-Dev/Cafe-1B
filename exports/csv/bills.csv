@@ -1,0 +1,5 @@
+﻿id,invoiceNumber,groupName,companyName,branchName,issueDate,dueDate,periodStart,periodEnd,deliveryCharge,discountAmount,taxPercent,manualTotalOverride,amountPaid,status,notes
+bill-5d28a07b,KOT-12-26-04,Kotak LFS Group,KOTAK MAHINDRA LIFE INSURANCE CO. LTD,BANSDRONI,2026-12-20,2026-12-30,2026-12-14,2026-12-17,0.0,0.0,0.0,,566.0,partial,
+bill-ea2aa3ae,KOT-12-26-03,Kotak LFS Group,KOTAK MAHINDRA LIFE INSURANCE CO. LTD,BANSDRONI,2026-12-20,2026-12-30,2026-12-14,2026-12-15,0.0,0.0,0.0,,0.0,sent,
+bill-tied-behala-1,KOT-12-26-02,Kotak Tied Group,KOTAK MAHINDRA LIFE INSURANCE CO. LTD,BEHALA,2026-12-19,2026-12-29,2026-12-14,2026-12-18,0.0,0.0,0.0,,11310.0,paid,Kotak Tied Group — Behala branch weekly multi-date deliveries (14/12 to 18/12).
+bill-lfs-corp-1,KOT-12-26-01,Kotak LFS Group,KOTAK MAHINDRA LIFE INSURANCE CO. LTD,CORPORATE HOUSE,2026-12-14,2026-12-24,2026-12-08,2026-12-12,0.0,0.0,0.0,,1457.0,partial,Kotak LFS Group — Corporate House weekly lunch box deliveries (08/12 to 11/12).

@@ -31,6 +31,7 @@ import {
   saveMealOptions,
   saveOffice,
   saveSettings,
+  updateBillPayment,
 } from './api/posApi';
 import { DEFAULT_MEAL_OPTIONS, DEFAULT_SETTINGS } from './data/seedData';
 import { calculateBillTotals } from './utils/invoice';
@@ -203,6 +204,27 @@ export function App() {
     showToast(`Saved payment for ${tx.invoiceNumber}`);
   };
 
+  const handleUpdateBillStatusOnly = async (
+    bill: Bill,
+    newAmountPaid: number,
+    newStatus: BillStatus
+  ) => {
+    await updateBillPayment(bill.id, newAmountPaid, newStatus);
+    setBills((prev) =>
+      prev.map((b) =>
+        b.id === bill.id
+          ? {
+              ...b,
+              amountPaid: newAmountPaid,
+              status: newStatus,
+              updatedAt: new Date().toISOString(),
+            }
+          : b
+      )
+    );
+    showToast(`Updated status for ${bill.invoiceNumber}`);
+  };
+
   const handleDeleteTransaction = async (tx: PaymentTransaction) => {
     if (
       !window.confirm(
@@ -239,9 +261,14 @@ export function App() {
     await saveOffice(office);
     setOffices((prev) => {
       const exists = prev.some((o) => o.id === office.id);
-      return exists
+      const next = exists
         ? prev.map((o) => (o.id === office.id ? office : o))
         : [...prev, office];
+      return next.sort((a, b) =>
+        `${a.groupName || ''} ${a.name}`.localeCompare(
+          `${b.groupName || ''} ${b.name}`
+        )
+      );
     });
     if (activeTab === 'builder' && !editingBill) {
       setBuilderOfficeId(office.id);
@@ -687,6 +714,7 @@ export function App() {
         currencySymbol={settings.currencySymbol}
         onClose={() => setPaymentModalOpen(false)}
         onSaveTransaction={handleSaveTransaction}
+        onUpdateStatusOnly={handleUpdateBillStatusOnly}
       />
 
       {toast && (

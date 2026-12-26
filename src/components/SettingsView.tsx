@@ -14,6 +14,7 @@ import {
   MealOption,
 } from '../types/pos';
 import { exportDatabaseBackup } from '../api/posApi';
+import { getLocalTodayIso } from '../utils/invoice';
 import cafeStampImg from '../assets/cafe-1b-stamp.png';
 import proprietorSigImg from '../assets/proprietor-signature.png';
 
@@ -102,7 +103,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `cafe-1b-pos-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `cafe-1b-pos-backup-${getLocalTodayIso()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

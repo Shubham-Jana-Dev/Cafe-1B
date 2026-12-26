@@ -76,6 +76,8 @@ def bootstrap():
 @app.post("/api/groups")
 @app.put("/api/groups/<group_id>")
 def save_group(group_id: str | None = None):
+    import pymysql
+
     payload = request.get_json(force=True)
     if group_id:
         payload["id"] = group_id
@@ -83,8 +85,22 @@ def save_group(group_id: str | None = None):
     try:
         with conn.cursor() as cur:
             _upsert_group(cur, payload)
+            cur.execute(
+                "UPDATE offices SET group_name = %s WHERE group_id = %s",
+                (payload.get("name", ""), payload["id"]),
+            )
         conn.commit()
         return jsonify(payload)
+    except pymysql.err.IntegrityError:
+        conn.rollback()
+        return (
+            jsonify(
+                {
+                    "error": f"A group named '{payload.get('name', '')}' already exists."
+                }
+            ),
+            409,
+        )
     finally:
         conn.close()
 
@@ -94,6 +110,10 @@ def delete_group(group_id: str):
     conn = get_connection(use_database=True)
     try:
         with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE offices SET group_name = '' WHERE group_id = %s",
+                (group_id,),
+            )
             cur.execute("DELETE FROM office_groups WHERE id = %s", (group_id,))
         conn.commit()
         return jsonify({"deleted": group_id})

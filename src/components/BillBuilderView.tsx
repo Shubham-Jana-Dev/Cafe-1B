@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -202,6 +202,7 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const initSessionRef = useRef<string | null>(null);
 
   const buildRatesMap = (opts: MealOption[], branchFoodPrice?: number) => {
     const map: Record<string, number> = {};
@@ -227,8 +228,39 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
     }));
   };
 
-  // Initialize form on create or edit
+  // Initialize form on create or edit (preserve entered rows when adding a branch mid-bill)
   useEffect(() => {
+    const sessionKey = editingBill ? `edit:${editingBill.id}` : 'create';
+    if (
+      !editingBill &&
+      initSessionRef.current === 'create' &&
+      preselectedOfficeId
+    ) {
+      const newlySelected = offices.find((o) => o.id === preselectedOfficeId);
+      if (newlySelected) {
+        setGroupFilter(newlySelected.groupId || 'all');
+        setOfficeId(newlySelected.id);
+        setOfficePrefix(newlySelected.prefix);
+        if (newlySelected.foodPrice > 0) {
+          setMealRates((prev) => ({
+            ...prev,
+            'regular-meal': newlySelected.foodPrice,
+          }));
+        }
+        setSequenceCount(
+          getNextSequenceCount(
+            existingBills,
+            newlySelected.id,
+            newlySelected.prefix,
+            billMonth,
+            billYear
+          )
+        );
+      }
+      return;
+    }
+    initSessionRef.current = sessionKey;
+
     if (editingBill) {
       const editOffice = offices.find((o) => o.id === editingBill.officeId);
       setGroupFilter(editOffice?.groupId || 'all');
@@ -994,13 +1026,23 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                       className="input mono"
                       maxLength={3}
                       value={officePrefix}
-                      onChange={(e) =>
-                        setOfficePrefix(
-                          e.target.value
-                            .replace(/[^a-zA-Z0-9]/g, '')
-                            .toUpperCase()
-                        )
-                      }
+                      onChange={(e) => {
+                        const cleanPrefix = e.target.value
+                          .replace(/[^a-zA-Z0-9]/g, '')
+                          .toUpperCase();
+                        setOfficePrefix(cleanPrefix);
+                        if (!editingBill && cleanPrefix.length === 3 && selectedOffice) {
+                          setSequenceCount(
+                            getNextSequenceCount(
+                              existingBills,
+                              selectedOffice.id,
+                              cleanPrefix,
+                              billMonth,
+                              billYear
+                            )
+                          );
+                        }
+                      }}
                     />
                   </div>
                   <div className="field">
@@ -2243,6 +2285,8 @@ export const BillBuilderView: React.FC<BillBuilderViewProps> = ({
                       setStatus('paid');
                     } else if (val > 0) {
                       setStatus('partial');
+                    } else if (status === 'paid' || status === 'partial') {
+                      setStatus('sent');
                     }
                   }}
                 />

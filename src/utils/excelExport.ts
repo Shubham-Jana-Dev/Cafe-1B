@@ -340,7 +340,7 @@ export function exportSingleInvoiceExcel(params: {
   const wb = XLSX.utils.book_new();
 
   const sortedItems = [...bill.items]
-    .filter((i) => i.quantity > 0 || i.unitPrice > 0)
+    .filter((i) => i.quantity > 0)
     .sort((a, b) =>
       (a.deliveryDate || '').localeCompare(b.deliveryDate || '')
     );

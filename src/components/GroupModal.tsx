@@ -69,6 +69,10 @@ export const GroupModal: React.FC<GroupModalProps> = ({
         updatedAt: now,
       });
       onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to save group.'
+      );
     } finally {
       setSaving(false);
     }

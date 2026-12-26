@@ -26,6 +26,11 @@ interface PaymentModalProps {
     overrideBillPaid?: number,
     overrideBillStatus?: BillStatus
   ) => Promise<void>;
+  onUpdateStatusOnly?: (
+    bill: Bill,
+    amountPaid: number,
+    status: BillStatus
+  ) => Promise<void>;
 }
 
 const PAYMENT_MODES: PaymentMode[] = [
@@ -45,6 +50,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   currencySymbol,
   onClose,
   onSaveTransaction,
+  onUpdateStatusOnly,
 }) => {
   const [selectedBillId, setSelectedBillId] = useState<string>('');
   const [amountPaid, setAmountPaid] = useState(0);
@@ -199,6 +205,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     setError('');
     setSaving(true);
     try {
+      if (mode === 'set' && txAmount === 0 && onUpdateStatusOnly) {
+        await onUpdateStatusOnly(activeBill, effectivePaid, status);
+        onClose();
+        return;
+      }
+
       const now = new Date().toISOString();
       const tx: PaymentTransaction = {
         id: `tx-${crypto.randomUUID().slice(0, 8)}`,
@@ -217,6 +229,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
       };
       await onSaveTransaction(tx, effectivePaid, status);
       onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to save payment.'
+      );
     } finally {
       setSaving(false);
     }

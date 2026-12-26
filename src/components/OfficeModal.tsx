@@ -127,6 +127,10 @@ export const OfficeModal: React.FC<OfficeModalProps> = ({
         updatedAt: now,
       });
       onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to save branch.'
+      );
     } finally {
       setSaving(false);
     }
