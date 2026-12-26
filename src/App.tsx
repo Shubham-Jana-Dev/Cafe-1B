@@ -46,6 +46,7 @@ import { GroupModal } from './components/GroupModal';
 import { InvoiceModal } from './components/InvoiceModal';
 import { CombinedDueModal } from './components/CombinedDueModal';
 import { PaymentModal } from './components/PaymentModal';
+import { CafeLogo } from './components/CafeLogo';
 
 type NavTab =
   | 'dashboard'
@@ -464,6 +465,7 @@ export function App() {
       <aside className="sidebar no-print">
         <div>
           <div className="brand-box">
+            <CafeLogo size={38} />
             <div>
               <div className="brand-title">{settings.businessName}</div>
               <div className="brand-sub">Lunch Courier Billing</div>

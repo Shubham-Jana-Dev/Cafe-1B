@@ -15,6 +15,7 @@ import {
   numberToIndianWords,
 } from '../utils/invoice';
 import { exportCombinedDueExcel } from '../utils/excelExport';
+import { CafeLogo } from './CafeLogo';
 import { StatusBadge } from './StatusBadge';
 import cafeStampImg from '../assets/cafe-1b-stamp.png';
 import proprietorSigImg from '../assets/proprietor-signature.png';
@@ -324,7 +325,8 @@ export const CombinedDueModal: React.FC<CombinedDueModalProps> = ({
             />
 
             <div className="invoice-sheet-header">
-              <div>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
+                <CafeLogo size={48} />
                 <div>
                   <div
                     style={{

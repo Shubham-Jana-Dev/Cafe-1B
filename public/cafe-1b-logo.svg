@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="cafe1bBrandBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f97316" />
+      <stop offset="100%" stop-color="#ea580c" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="64" height="64" fill="url(#cafe1bBrandBg)" />
+  <rect x="9" y="28" width="8" height="2.8" fill="#ffffff" fill-opacity="0.88" />
+  <rect x="7" y="35" width="10" height="2.8" fill="#ffffff" fill-opacity="0.88" />
+  <rect x="10" y="42" width="7" height="2.8" fill="#ffffff" fill-opacity="0.88" />
+  <path d="M30 20v-3.5a7 7 0 0 1 14 0V20" stroke="#ffffff" stroke-width="3.2" stroke-linecap="butt" />
+  <rect x="21" y="20" width="32" height="5.5" fill="#ffffff" />
+  <rect x="23" y="27.5" width="28" height="9.5" fill="#ffffff" />
+  <rect x="23" y="39" width="28" height="11" fill="#ffffff" />
+</svg>
