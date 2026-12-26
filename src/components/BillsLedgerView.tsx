@@ -6,6 +6,7 @@ import {
   Eye,
   FilePlus2,
   FileSpreadsheet,
+  Layers,
   Search,
   Trash2,
   Wallet,
@@ -29,6 +30,7 @@ interface BillsLedgerViewProps {
   onPreviewBill: (bill: Bill) => void;
   onRecordPayment: (bill: Bill) => void;
   onDeleteBill: (bill: Bill) => Promise<void>;
+  onOpenCombinedDue: (selectedBills: Bill[]) => void;
 }
 
 export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
@@ -40,11 +42,13 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
   onPreviewBill,
   onRecordPayment,
   onDeleteBill,
+  onOpenCombinedDue,
 }) => {
   const [search, setSearch] = useState('');
   const [officeFilter, setOfficeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | BillStatus>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
 
@@ -53,6 +57,11 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
   useEffect(() => {
     setPage(1);
   }, [search, officeFilter, statusFilter]);
+
+  useEffect(() => {
+    const validIds = new Set(bills.map((b) => b.id));
+    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
+  }, [bills]);
 
   const filteredBills = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -92,11 +101,60 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
         acc.total += t.finalTotal;
         acc.due += t.balanceDue;
         acc.tiffins += t.totalTiffinCount;
+        if (t.balanceDue > 0) acc.unpaidCount += 1;
         return acc;
       },
-      { total: 0, due: 0, tiffins: 0 }
+      { total: 0, due: 0, tiffins: 0, unpaidCount: 0 }
     );
   }, [filteredBills]);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const selectedBills = useMemo(
+    () => bills.filter((b) => selectedSet.has(b.id)),
+    [bills, selectedSet]
+  );
+
+  const selectedSummary = useMemo(() => {
+    return selectedBills.reduce(
+      (acc, b) => {
+        const t = calculateBillTotals(b);
+        acc.total += t.finalTotal;
+        acc.due += t.balanceDue;
+        acc.lunches += t.totalTiffinCount;
+        return acc;
+      },
+      { total: 0, due: 0, lunches: 0 }
+    );
+  }, [selectedBills]);
+
+  const allPagedSelected =
+    pagedBills.length > 0 && pagedBills.every((b) => selectedSet.has(b.id));
+
+  const toggleSelectBill = (billId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(billId)
+        ? prev.filter((id) => id !== billId)
+        : [...prev, billId]
+    );
+  };
+
+  const toggleSelectPaged = () => {
+    const pageIds = pagedBills.map((b) => b.id);
+    if (allPagedSelected) {
+      const pageSet = new Set(pageIds);
+      setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const selectUnpaidFiltered = () => {
+    const unpaidIds = filteredBills
+      .filter((b) => calculateBillTotals(b).balanceDue > 0)
+      .map((b) => b.id);
+    setSelectedIds(unpaidIds);
+  };
 
   const copyDuesMessage = async (bill: Bill) => {
     const t = calculateBillTotals(bill);
@@ -259,13 +317,84 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
             {formatCurrency(filteredSummary.due, sym)}
           </strong>
         </span>
+        {filteredSummary.unpaidCount > 0 && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            style={{ marginLeft: 'auto', borderRadius: 0 }}
+            onClick={selectUnpaidFiltered}
+          >
+            Select Unpaid ({filteredSummary.unpaidCount})
+          </button>
+        )}
       </div>
+
+      {/* Multi-Bill Selection Action Bar */}
+      {selectedBills.length > 0 && (
+        <div
+          style={{
+            padding: '10px 18px',
+            background: '#fff7ed',
+            borderBottom: '1px solid #fdba74',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            borderRadius: 0,
+          }}
+        >
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}>
+            <strong style={{ color: '#9a3412' }}>
+              {selectedBills.length} bill(s) selected
+            </strong>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              Lunches: <strong className="tabular">{selectedSummary.lunches}</strong>
+            </span>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              Combined Total:{' '}
+              <strong className="tabular">{formatCurrency(selectedSummary.total, sym)}</strong>
+            </span>
+            <span style={{ color: 'var(--rose)', fontWeight: 700 }} className="tabular">
+              Due: {formatCurrency(selectedSummary.due, sym)}
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{ borderRadius: 0 }}
+              onClick={() => setSelectedIds([])}
+            >
+              Clear Selection
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{ borderRadius: 0 }}
+              onClick={() => onOpenCombinedDue(selectedBills)}
+            >
+              <Layers size={14} />
+              Combined Due Bill ({selectedBills.length})
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Desktop Table */}
       <div className="table-wrap desktop-only-table">
         <table className="data-table">
           <thead>
             <tr>
+              <th style={{ width: 38, textAlign: 'center' }}>
+                <input
+                  type="checkbox"
+                  aria-label="Select all bills on this page"
+                  checked={allPagedSelected}
+                  onChange={toggleSelectPaged}
+                  style={{ width: 15, height: 15, accentColor: 'var(--accent)', cursor: 'pointer' }}
+                />
+              </th>
               <th>Invoice #</th>
               <th>Branch &amp; Group</th>
               <th>Item Counts Breakdown</th>
@@ -280,7 +409,7 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
             {pagedBills.length === 0 ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   style={{
                     textAlign: 'center',
                     padding: 36,
@@ -297,9 +426,22 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
                   .filter((i) => i.quantity > 0)
                   .map((i) => `${i.label}: ${i.quantity}`)
                   .join(' • ');
+                const isSelected = selectedSet.has(bill.id);
 
                 return (
-                  <tr key={bill.id}>
+                  <tr
+                    key={bill.id}
+                    style={isSelected ? { background: '#fff7ed' } : undefined}
+                  >
+                    <td style={{ textAlign: 'center' }}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select invoice ${bill.invoiceNumber}`}
+                        checked={isSelected}
+                        onChange={() => toggleSelectBill(bill.id)}
+                        style={{ width: 15, height: 15, accentColor: 'var(--accent)', cursor: 'pointer' }}
+                      />
+                    </td>
                     <td>
                       <button
                         type="button"
@@ -448,30 +590,55 @@ export const BillsLedgerView: React.FC<BillsLedgerViewProps> = ({
         ) : (
           pagedBills.map((bill) => {
             const t = calculateBillTotals(bill);
+            const isSelected = selectedSet.has(bill.id);
             return (
-              <div key={bill.id} className="mobile-card">
+              <div
+                key={bill.id}
+                className="mobile-card"
+                style={
+                  isSelected
+                    ? { borderColor: 'var(--accent)', background: '#fff7ed' }
+                    : undefined
+                }
+              >
                 <div className="mobile-card-top">
-                  <div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm mono"
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select invoice ${bill.invoiceNumber}`}
+                      checked={isSelected}
+                      onChange={() => toggleSelectBill(bill.id)}
                       style={{
-                        padding: 0,
-                        fontWeight: 800,
-                        fontSize: 14.5,
-                        color: 'var(--accent)',
+                        width: 17,
+                        height: 17,
+                        marginTop: 3,
+                        accentColor: 'var(--accent)',
+                        cursor: 'pointer',
+                        flexShrink: 0,
                       }}
-                      onClick={() => onPreviewBill(bill)}
-                    >
-                      {bill.invoiceNumber}
-                    </button>
-                    <div className="mobile-card-title" style={{ marginTop: 2 }}>
-                      {bill.officeNameSnapshot}
-                    </div>
-                    <div className="mobile-card-meta">
-                      {bill.groupNameSnapshot ? `${bill.groupNameSnapshot} • ` : ''}
-                      {formatDisplayDate(bill.periodStart)} →{' '}
-                      {formatDisplayDate(bill.periodEnd)}
+                    />
+                    <div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm mono"
+                        style={{
+                          padding: 0,
+                          fontWeight: 800,
+                          fontSize: 14.5,
+                          color: 'var(--accent)',
+                        }}
+                        onClick={() => onPreviewBill(bill)}
+                      >
+                        {bill.invoiceNumber}
+                      </button>
+                      <div className="mobile-card-title" style={{ marginTop: 2 }}>
+                        {bill.officeNameSnapshot}
+                      </div>
+                      <div className="mobile-card-meta">
+                        {bill.groupNameSnapshot ? `${bill.groupNameSnapshot} • ` : ''}
+                        {formatDisplayDate(bill.periodStart)} →{' '}
+                        {formatDisplayDate(bill.periodEnd)}
+                      </div>
                     </div>
                   </div>
                   <StatusBadge status={bill.status} />

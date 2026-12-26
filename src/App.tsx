@@ -44,6 +44,7 @@ import { SettingsView } from './components/SettingsView';
 import { OfficeModal } from './components/OfficeModal';
 import { GroupModal } from './components/GroupModal';
 import { InvoiceModal } from './components/InvoiceModal';
+import { CombinedDueModal } from './components/CombinedDueModal';
 import { PaymentModal } from './components/PaymentModal';
 import { CafeLogo } from './components/CafeLogo';
 
@@ -79,9 +80,21 @@ export function App() {
   const [editingGroup, setEditingGroup] = useState<OfficeGroup | null>(null);
 
   const [previewBill, setPreviewBill] = useState<Bill | null>(null);
+  const [combinedDueBills, setCombinedDueBills] = useState<Bill[] | null>(null);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [paymentBill, setPaymentBill] = useState<Bill | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const handleOpenCombinedDueForBranch = (officeId: string) => {
+    const unpaidBranchBills = bills.filter(
+      (b) => b.officeId === officeId && calculateBillTotals(b).balanceDue > 0
+    );
+    if (unpaidBranchBills.length === 0) {
+      showToast('No pending unpaid bills found for this branch.');
+      return;
+    }
+    setCombinedDueBills(unpaidBranchBills);
+  };
 
   const showToast = (message: string) => {
     setToast(message);
@@ -587,6 +600,7 @@ export function App() {
               onPreviewBill={setPreviewBill}
               onRecordPayment={openPaymentForBill}
               onNavigateTab={(tab) => setActiveTab(tab)}
+              onOpenBranchDueBill={handleOpenCombinedDueForBranch}
             />
           )}
 
@@ -623,6 +637,7 @@ export function App() {
               onPreviewBill={setPreviewBill}
               onRecordPayment={openPaymentForBill}
               onDeleteBill={handleDeleteBill}
+              onOpenCombinedDue={(selected) => setCombinedDueBills(selected)}
             />
           )}
 
@@ -661,6 +676,7 @@ export function App() {
               }}
               onDeleteOffice={handleDeleteOffice}
               onNewBillForOffice={(officeId) => handleOpenNewBill(officeId)}
+              onOpenBranchDueBill={handleOpenCombinedDueForBranch}
             />
           )}
 
@@ -704,6 +720,14 @@ export function App() {
         onClose={() => setPreviewBill(null)}
         onEdit={handleEditBill}
         onRecordPayment={openPaymentForBill}
+      />
+
+      <CombinedDueModal
+        isOpen={Boolean(combinedDueBills && combinedDueBills.length > 0)}
+        bills={combinedDueBills || []}
+        offices={offices}
+        settings={settings}
+        onClose={() => setCombinedDueBills(null)}
       />
 
       <PaymentModal

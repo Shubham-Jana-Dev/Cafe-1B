@@ -382,42 +382,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   </div>
                 )}
               </div>
-
-              <div style={{ textAlign: 'right' }}>
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.06em',
-                    color: '#64748b',
-                    marginBottom: 4,
-                  }}
-                >
-                  Summary
-                </div>
-                <div style={{ fontSize: 13, color: '#334155' }}>
-                  Total Lunches Delivered:{' '}
-                  <strong className="tabular">{totals.totalTiffinCount}</strong>
-                </div>
-                <div style={{ fontSize: 13, color: '#334155', marginTop: 4 }}>
-                  Bill Sequence:{' '}
-                  <strong className="mono">
-                    #{String(bill.sequenceCount).padStart(2, '0')}
-                  </strong>
-                </div>
-                <div
-                  style={{
-                    marginTop: 8,
-                    fontSize: 18,
-                    fontWeight: 800,
-                    color: totals.balanceDue > 0 ? '#e11d48' : '#059669',
-                  }}
-                  className="tabular"
-                >
-                  Balance Due: {formatCurrency(totals.balanceDue, sym)}
-                </div>
-              </div>
             </div>
 
             <div className="table-wrap">
